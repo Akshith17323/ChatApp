@@ -1,22 +1,24 @@
-import type { ApiConfig } from './types';
+import type { ApiConfig } from './types.ts';
+import { secureStorage } from '../utils/secureStorage.ts';
 
 /**
- * Server presets surfaced on the Auth and Settings screens.
- * Keep IPs out of source — users enter their own server address.
- * `localhost` is the only built-in preset; the Android-emulator alias
- * is added at runtime by the UI when Platform.OS === 'android'.
+ * Base URL configuration driven by EXPO_PUBLIC_API_URL environment variable.
+ * Defaults to localhost:3000 for local development.
  */
-export const SERVER_PRESETS: { label: string; url: string }[] = [
-  { label: 'localhost:3000', url: 'http://localhost:3000' },
-];
-
-export const DEFAULT_BASE_URL = SERVER_PRESETS[0].url;
+export const DEFAULT_BASE_URL =
+  typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL
+    ? process.env.EXPO_PUBLIC_API_URL.replace(/\/+$/, '')
+    : 'http://localhost:3000';
 
 let currentConfig: ApiConfig = {
   baseUrl: DEFAULT_BASE_URL,
   username: '',
   password: '',
 };
+
+let currentAccessToken: string | null = null;
+let onAuthFailureCallback: (() => void) | null = null;
+let refreshPromise: Promise<string | null> | null = null;
 
 export function setApiConfig(config: Partial<ApiConfig>) {
   currentConfig = {
@@ -31,34 +33,83 @@ export function getApiConfig(): ApiConfig {
   return currentConfig;
 }
 
+export function setAccessToken(token: string | null) {
+  currentAccessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return currentAccessToken;
+}
+
+export function setOnAuthFailure(callback: (() => void) | null) {
+  onAuthFailureCallback = callback;
+}
+
 /**
- * Returns a standard RFC 7617 Basic Authorization header:
- *   Authorization: Basic <base64(UTF-8 username:password)>
- *
- * The backend's `readBasicCredentials` already decodes base64.
+ * Returns Bearer Authorization header when an access token is set.
+ * Retains legacy Basic header support for gradual migration and existing tests.
  */
 export function getAuthHeader(): string | null {
-  if (!currentConfig.username || !currentConfig.password) {
-    return null;
+  if (currentAccessToken) {
+    return `Bearer ${currentAccessToken}`;
   }
-  const credentials = `${currentConfig.username}:${currentConfig.password}`;
-  // btoa works on ASCII — but usernames/passwords may contain Unicode.
-  // Encode as UTF-8 first, then base64.
-  const encoded = btoa(
-    String.fromCodePoint(
-      ...new TextEncoder().encode(credentials),
-    ),
-  );
-  return `Basic ${encoded}`;
+  if (currentConfig.username && currentConfig.password) {
+    const credentials = `${currentConfig.username}:${currentConfig.password}`;
+    const encoded = btoa(
+      String.fromCodePoint(
+        ...new TextEncoder().encode(credentials),
+      ),
+    );
+    return `Basic ${encoded}`;
+  }
+  return null;
 }
 
 export interface RequestOptions extends RequestInit {
   timeoutMs?: number;
+  skipAuth?: boolean;
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = await secureStorage.getRefreshToken();
+  if (!refreshToken) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(`${currentConfig.baseUrl}/auth/refresh`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ refreshToken }),
+    });
+
+    if (!response.ok) {
+      await secureStorage.clearRefreshToken();
+      setAccessToken(null);
+      if (onAuthFailureCallback) onAuthFailureCallback();
+      return null;
+    }
+
+    const data = await response.json();
+    setAccessToken(data.accessToken);
+    if (data.refreshToken) {
+      await secureStorage.setRefreshToken(data.refreshToken);
+    }
+    return data.accessToken;
+  } catch {
+    await secureStorage.clearRefreshToken();
+    setAccessToken(null);
+    if (onAuthFailureCallback) onAuthFailureCallback();
+    return null;
+  }
 }
 
 /**
  * Core HTTP client for the Chat App backend.
- * Handles authentication header injection, timeout, and NestJS error formatting.
+ * Handles JWT Bearer authentication, 401 token refresh loops, timeouts, and NestJS error formatting.
  */
 export async function apiFetch<T>(
   endpoint: string,
@@ -76,9 +127,11 @@ export async function apiFetch<T>(
     headers['Content-Type'] = 'application/json';
   }
 
-  const authHeader = getAuthHeader();
-  if (authHeader && !headers['Authorization']) {
-    headers['Authorization'] = authHeader;
+  if (!options.skipAuth) {
+    const authHeader = getAuthHeader();
+    if (authHeader && !headers['Authorization']) {
+      headers['Authorization'] = authHeader;
+    }
   }
 
   const timeoutMs = options.timeoutMs ?? 10000;
@@ -86,11 +139,31 @@ export async function apiFetch<T>(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       ...options,
       headers,
       signal: controller.signal,
     });
+
+    // Handle 401 Unauthorized for authenticated requests: perform seamless token refresh
+    if (response.status === 401 && !options.skipAuth && currentAccessToken) {
+      if (!refreshPromise) {
+        refreshPromise = refreshAccessToken().finally(() => {
+          refreshPromise = null;
+        });
+      }
+
+      const newToken = await refreshPromise;
+      if (newToken) {
+        // Retry original request with the fresh access token
+        headers['Authorization'] = `Bearer ${newToken}`;
+        response = await fetch(url, {
+          ...options,
+          headers,
+          signal: controller.signal,
+        });
+      }
+    }
 
     // Handle 204 No Content
     if (response.status === 204) {
@@ -133,7 +206,6 @@ export async function apiFetch<T>(
     }
     throw error;
   } finally {
-    // Keep the timeout active while reading the body, not only until headers arrive.
     clearTimeout(timeoutId);
   }
 }

@@ -50,3 +50,18 @@ REFACTORING_PLAN.md
 
 # Internal issue tracker
 ISSUES.md
+
+# Agent working agreement
+AGENTS.md
+agents.md
+CLAUDE.md
+
+# Internal tracking docs
+docs/issues.md
+docs/issues-archive.md
+docs/upcoming-features.md
+
+.env
+.env.*
+
+

@@ -5,6 +5,7 @@ let currentBaseUrl: string | null = null;
 let currentUsername: string | null = null;
 
 export interface SocketAuth {
+  token?: string;
   username?: string;
   password?: string;
 }
@@ -20,7 +21,7 @@ export function connectSocket(baseUrl: string, auth: SocketAuth): Socket {
     socketInstance &&
     socketInstance.connected &&
     currentBaseUrl === cleanUrl &&
-    currentUsername === auth.username
+    (currentUsername === (auth.token || auth.username))
   ) {
     return socketInstance;
   }
@@ -31,10 +32,11 @@ export function connectSocket(baseUrl: string, auth: SocketAuth): Socket {
   }
 
   currentBaseUrl = cleanUrl;
-  currentUsername = auth.username ?? null;
+  currentUsername = auth.token || auth.username || null;
 
   socketInstance = io(cleanUrl, {
     auth: {
+      token: auth.token,
       username: auth.username,
       password: auth.password,
     },

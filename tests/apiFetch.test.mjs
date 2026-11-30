@@ -1,30 +1,90 @@
 import assert from 'node:assert/strict';
 import test, { afterEach, beforeEach } from 'node:test';
-import { apiFetch, setApiConfig } from '../src/api/config.ts';
+import { apiFetch, setApiConfig, setAccessToken } from '../src/api/config.ts';
+import { secureStorage } from '../src/utils/secureStorage.ts';
 
-const CONFIG = { baseUrl: 'https://chat.test', username: 'tester', password: 'secret' };
+const CONFIG = { baseUrl: 'https://chat.test' };
 
-beforeEach(() => setApiConfig(CONFIG));
-afterEach(() => setApiConfig({ ...CONFIG, username: '', password: '' }));
+beforeEach(() => {
+  setApiConfig(CONFIG);
+  setAccessToken('test-access-token-123');
+});
 
-test('keeps message endpoints, JSON payloads, and the backend Basic auth format unchanged', async (t) => {
+afterEach(async () => {
+  setApiConfig({ baseUrl: 'https://chat.test' });
+  setAccessToken(null);
+  await secureStorage.clearRefreshToken();
+});
+
+test('injects JWT Bearer token into Authorization header', async (t) => {
   const payload = { conversation_id: 'chat-1', content: 'Hello' };
   const fetch = t.mock.method(globalThis, 'fetch', async () =>
     new Response(JSON.stringify({ id: 'message-1' }), {
-      status: 201, headers: { 'Content-Type': 'application/json' },
+      status: 201,
+      headers: { 'Content-Type': 'application/json' },
     })
   );
-  assert.deepEqual(await apiFetch('/message', {
-    method: 'POST', body: JSON.stringify(payload),
-  }), { id: 'message-1' });
+
+  assert.deepEqual(
+    await apiFetch('/message', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+    { id: 'message-1' }
+  );
+
   assert.equal(fetch.mock.callCount(), 1);
   const [url, options] = fetch.mock.calls[0].arguments;
   assert.equal(url, 'https://chat.test/message');
-  // RFC 7617: credentials are base64-encoded as UTF-8 "username:password"
-  const expectedAuth = 'Basic ' + btoa('tester:secret');
-  assert.equal(options.headers.Authorization, expectedAuth);
+  assert.equal(options.headers.Authorization, 'Bearer test-access-token-123');
   assert.equal(options.headers['Content-Type'], 'application/json');
   assert.equal(options.body, JSON.stringify(payload));
+});
+
+test('seamlessly refreshes token on 401 response and replays the request', async (t) => {
+  await secureStorage.setRefreshToken('valid-refresh-token');
+
+  let callCount = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    callCount++;
+    if (url === 'https://chat.test/conversation' && callCount === 1) {
+      // First attempt returns 401 Unauthorized
+      return new Response(JSON.stringify({ message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (url === 'https://chat.test/auth/refresh') {
+      // Refresh endpoint returns new access and refresh tokens
+      return new Response(
+        JSON.stringify({
+          accessToken: 'fresh-new-access-token',
+          refreshToken: 'fresh-new-refresh-token',
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    if (url === 'https://chat.test/conversation' && callCount === 3) {
+      // Retried request with the new access token succeeds
+      assert.equal(options.headers.Authorization, 'Bearer fresh-new-access-token');
+      return new Response(JSON.stringify([{ id: 'c1', name: 'Chat 1' }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    throw new Error(`Unexpected fetch call to ${url}`);
+  });
+
+  const conversations = await apiFetch('/conversation');
+  assert.deepEqual(conversations, [{ id: 'c1', name: 'Chat 1' }]);
+  assert.equal(callCount, 3);
+  assert.equal(await secureStorage.getRefreshToken(), 'fresh-new-refresh-token');
 });
 
 test('times out a stalled connection without retrying the request', async (t) => {
@@ -43,7 +103,9 @@ test('times out a stalled connection without retrying the request', async (t) =>
 test('keeps the timeout active when response headers arrive but the body stalls', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let bodyStarted;
-  const readingBody = new Promise((resolve) => { bodyStarted = resolve; });
+  const readingBody = new Promise((resolve) => {
+    bodyStarted = resolve;
+  });
   t.mock.method(globalThis, 'fetch', async (_url, { signal }) => ({
     ok: true,
     status: 201,
@@ -76,7 +138,8 @@ test('clears the timeout after the complete response has been read', async (t) =
 test('preserves HTTP rejection status for safe retry decisions', async (t) => {
   t.mock.method(globalThis, 'fetch', async () =>
     new Response(JSON.stringify({ message: ['Invalid conversation', 'Invalid content'] }), {
-      status: 400, headers: { 'Content-Type': 'application/json' },
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
     })
   );
   await assert.rejects(apiFetch('/message'), (error) =>
