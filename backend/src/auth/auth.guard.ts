@@ -7,30 +7,50 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
-import { hashPassword, matchesLegacyPassword, readBasicCredentials, verifyPassword } from './auth.util';
+import {
+  hashPassword,
+  matchesLegacyPassword,
+  readBasicCredentials,
+  readBearerToken,
+  verifyAccessToken,
+  verifyPassword,
+} from './auth.util';
+import { IS_PUBLIC_KEY } from './public.decorator';
 
 /**
- * Parses the Authorization header in the form:
- *   Authorization: Basic <base64(UTF-8 username:password)>
+ * Authentication Guard:
+ * Accepts:
+ *   1) Authorization: Bearer <jwt-access-token>
+ *   2) (Legacy) Authorization: Basic <base64(UTF-8 username:password)>
  *
- * USERNAME → unique identifier (stored as user.name)
- * PASSWORD → verified against a salted hash; legacy phone credentials migrate on correct login.
- *
- * If no matching user exists with that username, one is created automatically.
- * If user exists, password must match.
- * The resolved user is attached to request.user for downstream use.
+ * For Bearer tokens, validates JWT signature and expiration.
+ * For Basic tokens, verifies credentials against user.passwordHash or auto-creates if new.
+ * Bypasses authentication for endpoints annotated with @Public().
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
-  // shortcut: limits are per API process; use a shared edge limiter before running multiple replicas.
   private readonly attempts = new Map<string, { expiresAt: number; requests: number; failures: number }>();
   private nextCleanup = 0;
   private activeChecks = 0;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reflector?: Reflector,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (this.reflector) {
+      const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (isPublic) {
+        return true;
+      }
+    }
+
     const request = context.switchToHttp().getRequest();
     const response = context.switchToHttp().getResponse();
     response.setHeader('Cache-Control', 'no-store');
@@ -56,15 +76,33 @@ export class AuthGuard implements CanActivate {
 
     this.activeChecks++;
     try {
-      const { username, password } = readBasicCredentials(request.headers['authorization']);
-      if (username.toLowerCase() === 'factbot') throw new UnauthorizedException('Invalid username or password');
-      const user = await this.authenticate(username, password);
-      request.user = { id: user.id, name: user.name };
-      return true;
+      const authHeader = request.headers['authorization'];
+      if (!authHeader) {
+        throw new UnauthorizedException('Missing Authorization header');
+      }
+
+      // 1. Bearer Token (JWT)
+      if (typeof authHeader === 'string' && /^Bearer /i.test(authHeader.trim())) {
+        const token = readBearerToken(authHeader);
+        const payload = verifyAccessToken(token);
+        request.user = { id: payload.sub, name: payload.username };
+        return true;
+      }
+
+      // 2. Legacy Basic Auth
+      if (typeof authHeader === 'string' && /^Basic /i.test(authHeader.trim())) {
+        const { username, password } = readBasicCredentials(authHeader);
+        if (username.toLowerCase() === 'factbot') throw new UnauthorizedException('Invalid username or password');
+        const user = await this.authenticate(username, password);
+        request.user = { id: user.id, name: user.name };
+        return true;
+      }
+
+      throw new UnauthorizedException('Unsupported Authorization scheme');
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         attempt.failures++;
-        response.setHeader('WWW-Authenticate', 'Basic realm="ChatApp", charset="UTF-8"');
+        response.setHeader('WWW-Authenticate', 'Bearer realm="ChatApp", charset="UTF-8"');
       }
       throw error;
     } finally {
@@ -92,7 +130,6 @@ export class AuthGuard implements CanActivate {
         });
       } catch (error) {
         if (error.code !== 'P2002') throw error;
-        // A competing registration owns the name only if its credential also matches.
         user = await this.prisma.user.findUnique({ where: { name: username } });
       }
     }

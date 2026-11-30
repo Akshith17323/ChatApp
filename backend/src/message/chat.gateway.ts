@@ -10,7 +10,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { readBasicCredentials, verifyPassword, matchesLegacyPassword } from '../auth/auth.util';
+import { readBasicCredentials, verifyPassword, matchesLegacyPassword, verifyAccessToken } from '../auth/auth.util';
 
 @Injectable()
 @WebSocketGateway({
@@ -31,6 +31,23 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   async handleConnection(client: Socket) {
     try {
+      // 1. Try Bearer JWT authentication
+      const rawToken = client.handshake.auth?.token ||
+        client.handshake.auth?.accessToken ||
+        client.handshake.headers?.authorization;
+
+      if (rawToken && typeof rawToken === 'string') {
+        const token = rawToken.startsWith('Bearer ') ? rawToken.slice(7).trim() : rawToken.trim();
+        try {
+          const payload = verifyAccessToken(token);
+          client.data.user = { id: payload.sub, name: payload.username };
+          this.registerConnectedUser(client, payload.sub, payload.username);
+          return;
+        } catch {
+          // Fall through to legacy credential check
+        }
+      }
+
       let username = client.handshake.auth?.username;
       let password = client.handshake.auth?.password;
 
@@ -79,38 +96,41 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       }
 
       client.data.user = { id: user.id, name: user.name };
-
-      // Add to active users
-      let sockets = this.activeUsers.get(user.id);
-      const isFirstConnection = !sockets || sockets.size === 0;
-      if (!sockets) {
-        sockets = new Set();
-        this.activeUsers.set(user.id, sockets);
-      }
-      sockets.add(client.id);
-
-      // Join personal room for notifications
-      client.join(`user:${user.id}`);
-
-      // Broadcast presence if user just came online
-      if (isFirstConnection) {
-        this.server.emit('presence:update', {
-          userId: user.id,
-          isOnline: true,
-        });
-      }
-
-      // Send initial connection state to this client
-      client.emit('connected', {
-        userId: user.id,
-        onlineUserIds: Array.from(this.activeUsers.keys()),
-      });
-
-      this.logger.log(`User ${user.name} (${user.id}) connected on WS socket ${client.id}`);
+      this.registerConnectedUser(client, user.id, user.name);
     } catch (err: any) {
       this.logger.error(`Error in WS handleConnection: ${err?.message || err}`);
       client.disconnect(true);
     }
+  }
+
+  private registerConnectedUser(client: Socket, userId: string, username: string) {
+    // Add to active users
+    let sockets = this.activeUsers.get(userId);
+    const isFirstConnection = !sockets || sockets.size === 0;
+    if (!sockets) {
+      sockets = new Set();
+      this.activeUsers.set(userId, sockets);
+    }
+    sockets.add(client.id);
+
+    // Join personal room for notifications
+    client.join(`user:${userId}`);
+
+    // Broadcast presence if user just came online
+    if (isFirstConnection) {
+      this.server.emit('presence:update', {
+        userId,
+        isOnline: true,
+      });
+    }
+
+    // Send initial connection state to this client
+    client.emit('connected', {
+      userId,
+      onlineUserIds: Array.from(this.activeUsers.keys()),
+    });
+
+    this.logger.log(`User ${username} (${userId}) connected on WS socket ${client.id}`);
   }
 
   handleDisconnect(client: Socket) {

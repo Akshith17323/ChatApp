@@ -46,6 +46,15 @@ async function bootstrap() {
       'If no user exists with that username, one is created automatically.',
     )
     .setVersion('1.0')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Standard JWT Bearer token obtained from /auth/login or /auth/register',
+      },
+      'bearer-auth',
+    )
     .addBasicAuth(
       {
         type: 'http',

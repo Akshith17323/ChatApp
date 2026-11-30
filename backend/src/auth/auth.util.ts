@@ -1,9 +1,15 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import * as jwt from 'jsonwebtoken';
 
 // OWASP's 32 MiB scrypt profile keeps per-request Basic authentication bounded.
 const SCRYPT = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const HASH_PREFIX = 'scrypt$32768$8$3';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-chat-app-jwt-secret-key-change-in-prod';
+const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'dev-chat-app-refresh-secret-key-change-in-prod';
+const ACCESS_TOKEN_EXPIRATION = '15m';
+const REFRESH_TOKEN_EXPIRATION = '30d';
 
 function derive(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -29,6 +35,49 @@ export function matchesLegacyPassword(password: string, stored: string) {
   return timingSafeEqual(digest(password), digest(stored));
 }
 
+export function signAccessToken(payload: { sub: string; username: string }): string {
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: ACCESS_TOKEN_EXPIRATION });
+}
+
+export function signRefreshToken(payload: { sub: string; username: string }): string {
+  const jti = randomBytes(16).toString('hex');
+  return jwt.sign({ ...payload, jti }, JWT_REFRESH_SECRET, { expiresIn: REFRESH_TOKEN_EXPIRATION });
+}
+
+export function verifyAccessToken(token: string): { sub: string; username: string } {
+  try {
+    return jwt.verify(token, JWT_SECRET) as { sub: string; username: string };
+  } catch (error) {
+    throw new UnauthorizedException('Invalid or expired access token');
+  }
+}
+
+export function verifyRefreshToken(token: string): { sub: string; username: string } {
+  try {
+    return jwt.verify(token, JWT_REFRESH_SECRET) as { sub: string; username: string };
+  } catch (error) {
+    throw new UnauthorizedException('Invalid or expired refresh token');
+  }
+}
+
+export function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export function readBearerToken(header: unknown): string {
+  if (typeof header !== 'string') {
+    throw new UnauthorizedException('Missing or invalid Authorization header');
+  }
+  const match = /^Bearer (.+)$/i.exec(header.trim());
+  if (!match) {
+    throw new UnauthorizedException('Authorization header must use Bearer scheme');
+  }
+  return match[1].trim();
+}
+
+/**
+ * Legacy Basic credential parser maintained for backward compatibility during migration.
+ */
 export function readBasicCredentials(header: unknown) {
   const invalid = () => new UnauthorizedException('Invalid username or password');
   if (typeof header !== 'string' || header.length > 4096) throw invalid();
@@ -36,7 +85,6 @@ export function readBasicCredentials(header: unknown) {
   if (!match) throw invalid();
 
   let credentials = match[1];
-  // shortcut: accept the old literal header during rollout; remove after old clients are retired.
   if (!credentials.includes(':')) {
     const bytes = Buffer.from(credentials, 'base64');
     credentials = bytes.toString('utf8');

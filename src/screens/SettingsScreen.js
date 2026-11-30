@@ -2,27 +2,17 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
-  ActivityIndicator,
   Alert,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
-import { userApi } from '../api/userApi';
-import { SERVER_PRESETS } from '../api/config';
 import AppleAvatar from '../components/AppleAvatar';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { motion } from '../theme/motion';
-
-const ANDROID_EMULATOR_PRESET = { label: 'Emulator (10.0.2.2)', url: 'http://10.0.2.2:3000' };
-const ALL_PRESETS = Platform.OS === 'android'
-  ? [...SERVER_PRESETS, ANDROID_EMULATOR_PRESET]
-  : SERVER_PRESETS;
 
 const APPEARANCE_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -33,26 +23,7 @@ const APPEARANCE_OPTIONS = [
 export default function SettingsScreen() {
   const { colors, themeMode, setThemeMode, storageError } = useAppTheme();
   const styles = useThemedStyles(createStyles);
-  const { user, username, baseUrl, setServerUrl, logout } = useAuth();
-  const [editingUrl, setEditingUrl] = useState(baseUrl);
-  const [testingPing, setTestingPing] = useState(false);
-  const [pingResult, setPingResult] = useState(null);
-
-  const handleSaveUrl = () => {
-    if (!editingUrl.trim()) return;
-    setServerUrl(editingUrl.trim());
-    Alert.alert('Server Updated', `Active backend URL set to:\n${editingUrl.trim()}`);
-  };
-
-  const handleTestConnection = async () => {
-    setTestingPing(true);
-    setPingResult(null);
-    try {
-      const res = await userApi.getUserProfile();
-      setPingResult({
-        success: true,
-        message: `Connected! Authenticated as "${res.name}"`,
-      });
+  const { user, username, baseUrl, logout } = useAuth();
     } catch (err) {
       setPingResult({
         success: false,
@@ -127,98 +98,11 @@ export default function SettingsScreen() {
         {/* Server Configuration Section */}
         <Text style={styles.sectionHeader}>Server</Text>
         <View style={styles.groupedCard}>
-          <View style={styles.fieldRow}>
-            <Text style={styles.fieldLabel}>URL</Text>
-            <TextInput
-              style={styles.fieldInput}
-              value={editingUrl}
-              onChangeText={setEditingUrl}
-              placeholder="http://your-server:3000"
-              placeholderTextColor={colors.placeholder}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Server URL</Text>
+            <Text style={styles.infoValue} numberOfLines={1}>{baseUrl}</Text>
           </View>
-
-          <View style={styles.rowDivider} />
-
-          <AnimatedPressable
-            style={styles.actionRow}
-            onPress={handleSaveUrl}
-            activeOpacity={0.6}
-          >
-            <Text style={styles.actionRowText}>Apply server URL</Text>
-            <Ionicons name="cloud-upload-outline" size={19} color={colors.primary} />
-          </AnimatedPressable>
-
-          <View style={styles.rowDivider} />
-
-          <AnimatedPressable
-            style={styles.actionRow}
-            onPress={handleTestConnection}
-            disabled={testingPing}
-            activeOpacity={0.6}
-            accessibilityState={{ busy: testingPing }}
-          >
-            <Text style={styles.actionRowText}>Test connection</Text>
-            {testingPing ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <Ionicons name="pulse-outline" size={19} color={colors.primary} />
-            )}
-          </AnimatedPressable>
         </View>
-
-        {/* Quick presets */}
-        {ALL_PRESETS.length > 0 && (
-          <View style={styles.presetsRow}>
-            {ALL_PRESETS.map((preset) => (
-              <AnimatedPressable
-                key={preset.url}
-                style={[
-                  styles.presetChip,
-                  editingUrl === preset.url && styles.presetChipActive,
-                ]}
-                onPress={() => setEditingUrl(preset.url)}
-              >
-                <Text
-                  style={[
-                    styles.presetChipText,
-                    editingUrl === preset.url && styles.presetChipTextActive,
-                  ]}
-                >
-                  {preset.label}
-                </Text>
-              </AnimatedPressable>
-            ))}
-          </View>
-        )}
-
-        {pingResult && (
-          <Animated.View
-            entering={motion.enter}
-            exiting={motion.exit}
-            accessibilityLiveRegion="polite"
-            style={[
-              styles.statusBanner,
-              pingResult.success ? styles.successBanner : styles.errorBanner,
-            ]}
-          >
-            <Ionicons
-              name={pingResult.success ? 'checkmark-circle' : 'close-circle'}
-              size={18}
-              color={pingResult.success ? colors.success : colors.danger}
-            />
-            <Text
-              style={[
-                styles.statusBannerText,
-                pingResult.success ? styles.successText : styles.errorText,
-              ]}
-            >
-              {pingResult.message}
-            </Text>
-          </Animated.View>
-        )}
 
         {/* Account Section */}
         <Text style={styles.sectionHeader}>Account</Text>
@@ -247,12 +131,12 @@ export default function SettingsScreen() {
           <View style={styles.rowDivider} />
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>API architecture</Text>
-            <Text style={styles.infoValue}>REST / Basic Auth</Text>
+            <Text style={styles.infoValue}>REST / JWT Bearer Auth</Text>
           </View>
         </View>
 
         <Text style={styles.footerNote}>
-          Messages are delivered through the university 5th semester backend project.
+          Messages are secured with JWT access and refresh token authentication.
         </Text>
       </Animated.ScrollView>
     </SafeAreaView>

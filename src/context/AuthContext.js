@@ -1,77 +1,132 @@
-import React, { createContext, useContext, useState, useRef } from 'react';
-import { setApiConfig, DEFAULT_BASE_URL } from '../api/config';
+import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
+import {
+  setApiConfig,
+  DEFAULT_BASE_URL,
+  setAccessToken,
+  setOnAuthFailure,
+} from '../api/config';
+import { authApi } from '../api/authApi';
 import { userApi } from '../api/userApi';
+import { secureStorage } from '../utils/secureStorage';
 import { useQueryClient } from '@tanstack/react-query';
 
 const AuthContext = createContext({
   username: '',
-  password: '',
+  accessToken: null,
   baseUrl: DEFAULT_BASE_URL,
   user: null,
   isAuthenticated: false,
   isLoading: false,
+  isInitializing: true,
   error: null,
-  login: async (_username, _password, _baseUrl) => {},
+  login: async (_username, _password) => {},
+  register: async (_username, _password) => {},
   logout: () => {},
   setServerUrl: (_url) => {},
 });
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [baseUrl, setBaseUrlState] = useState(DEFAULT_BASE_URL);
   const [user, setUser] = useState(null);
+  const [token, setTokenState] = useState(null);
+  const [baseUrl, setBaseUrlState] = useState(DEFAULT_BASE_URL);
   const [isLoading, setIsLoading] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState(null);
   const authAttemptRef = useRef(0);
 
+  const logout = useCallback(async () => {
+    authAttemptRef.current += 1;
+    const refreshToken = await secureStorage.getRefreshToken();
+    if (refreshToken) {
+      authApi.logout(refreshToken).catch(() => {});
+    }
+    await secureStorage.clearRefreshToken();
+    setAccessToken(null);
+    setTokenState(null);
+    setUser(null);
+    setError(null);
+    queryClient.clear();
+  }, [queryClient]);
+
+  // Hook 401 refresh failure to trigger automatic logout
+  useEffect(() => {
+    setOnAuthFailure(() => {
+      logout();
+    });
+    return () => setOnAuthFailure(null);
+  }, [logout]);
+
+  // Restore authenticated session on app mount if valid refresh token exists
+  useEffect(() => {
+    let isMounted = true;
+    async function restoreSession() {
+      try {
+        const storedRefreshToken = await secureStorage.getRefreshToken();
+        if (!storedRefreshToken) {
+          if (isMounted) setIsInitializing(false);
+          return;
+        }
+
+        const res = await authApi.refresh(storedRefreshToken);
+        if (!isMounted) return;
+
+        setAccessToken(res.accessToken);
+        setTokenState(res.accessToken);
+        if (res.refreshToken) {
+          await secureStorage.setRefreshToken(res.refreshToken);
+        }
+
+        const profile = await userApi.getUserProfile();
+        if (isMounted) {
+          setUser(profile);
+        }
+      } catch {
+        await secureStorage.clearRefreshToken();
+        setAccessToken(null);
+        if (isMounted) {
+          setTokenState(null);
+          setUser(null);
+        }
+      } finally {
+        if (isMounted) {
+          setIsInitializing(false);
+        }
+      }
+    }
+
+    restoreSession();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   const setServerUrl = (url) => {
     const cleanUrl = url.replace(/\/+$/, '');
-    if (cleanUrl !== baseUrl) {
-      // Invalidate in-flight auth attempts, clear session state and cache
-      authAttemptRef.current += 1;
-      setUsername('');
-      setPassword('');
-      setUser(null);
-      setError(null);
-      setApiConfig({ baseUrl: cleanUrl, username: '', password: '' });
-      queryClient.clear();
-    } else {
-      setApiConfig({ baseUrl: cleanUrl });
-    }
+    setApiConfig({ baseUrl: cleanUrl });
     setBaseUrlState(cleanUrl);
   };
 
-  const login = async (uName, pWord, customUrl) => {
+  const login = async (uName, pWord) => {
     const attemptId = ++authAttemptRef.current;
     setIsLoading(true);
     setError(null);
 
-    const activeUrl = (customUrl || baseUrl).replace(/\/+$/, '');
-    setApiConfig({
-      baseUrl: activeUrl,
-      username: uName.trim(),
-      password: pWord.trim(),
-    });
-
     try {
-      // Validate credentials by fetching user profile
-      const profile = await userApi.getUserProfile();
-      // Drop response if a new login, logout, or server change occurred
+      const res = await authApi.login(uName.trim(), pWord);
       if (attemptId !== authAttemptRef.current) return null;
 
-      setUsername(uName.trim());
-      setPassword(pWord.trim());
-      setBaseUrlState(activeUrl);
-      setUser(profile);
+      setAccessToken(res.accessToken);
+      setTokenState(res.accessToken);
+      await secureStorage.setRefreshToken(res.refreshToken);
+      setUser(res.user);
       queryClient.clear();
-      return profile;
+      return res.user;
     } catch (err) {
       if (attemptId === authAttemptRef.current) {
         setError(err.message || 'Login failed');
-        // Reset config
-        setApiConfig({ username: '', password: '' });
+        setAccessToken(null);
+        setTokenState(null);
       }
       throw err;
     } finally {
@@ -81,27 +136,48 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const logout = () => {
-    authAttemptRef.current += 1;
-    setUsername('');
-    setPassword('');
-    setUser(null);
+  const register = async (uName, pWord) => {
+    const attemptId = ++authAttemptRef.current;
+    setIsLoading(true);
     setError(null);
-    setApiConfig({ username: '', password: '' });
-    queryClient.clear();
+
+    try {
+      const res = await authApi.register(uName.trim(), pWord);
+      if (attemptId !== authAttemptRef.current) return null;
+
+      setAccessToken(res.accessToken);
+      setTokenState(res.accessToken);
+      await secureStorage.setRefreshToken(res.refreshToken);
+      setUser(res.user);
+      queryClient.clear();
+      return res.user;
+    } catch (err) {
+      if (attemptId === authAttemptRef.current) {
+        setError(err.message || 'Registration failed');
+        setAccessToken(null);
+        setTokenState(null);
+      }
+      throw err;
+    } finally {
+      if (attemptId === authAttemptRef.current) {
+        setIsLoading(false);
+      }
+    }
   };
 
   return (
     <AuthContext.Provider
       value={{
-        username,
-        password,
+        username: user?.name || '',
+        accessToken: token,
         baseUrl,
         user,
         isAuthenticated: !!user,
         isLoading,
+        isInitializing,
         error,
         login,
+        register,
         logout,
         setServerUrl,
       }}
