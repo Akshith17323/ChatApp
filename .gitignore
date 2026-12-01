@@ -44,12 +44,8 @@ yarn-error.*
 
 
 FEATURES.md
-REFACTORING_PLAN.md
 .venv
 *.apk
-
-# Internal issue tracker
-ISSUES.md
 
 # Agent working agreement
 AGENTS.md
@@ -60,6 +56,7 @@ CLAUDE.md
 docs/issues.md
 docs/issues-archive.md
 docs/upcoming-features.md
+docs/refactoring-plan.md
 
 .env
 .env.*
