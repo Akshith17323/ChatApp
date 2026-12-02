@@ -21,7 +21,7 @@ export default function AuthScreen() {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(createStyles);
   const { login, register, isLoading, error } = useAuth();
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [localError, setLocalError] = useState('');
@@ -42,7 +42,7 @@ export default function AuthScreen() {
       } else {
         await register(username.trim(), password);
       }
-    } catch (err: any) {
+    } catch (err) {
       setLocalError(err.message || `${mode === 'signin' ? 'Sign in' : 'Registration'} failed.`);
     }
   };
@@ -184,7 +184,7 @@ export default function AuthScreen() {
   );
 }
 
-const createStyles = (colors: any) =>
+const createStyles = (colors) =>
   StyleSheet.create({
     safeArea: {
       flex: 1,

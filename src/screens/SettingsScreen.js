@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,15 +23,6 @@ export default function SettingsScreen() {
   const { colors, themeMode, setThemeMode, storageError } = useAppTheme();
   const styles = useThemedStyles(createStyles);
   const { user, username, baseUrl, logout } = useAuth();
-    } catch (err) {
-      setPingResult({
-        success: false,
-        message: `Offline: ${err.message}`,
-      });
-    } finally {
-      setTestingPing(false);
-    }
-  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
