@@ -10,7 +10,7 @@ import { createMessageOutbox } from '../utils/messageOutbox';
 const MessageOutboxContext = createContext(null);
 
 export function MessageOutboxProvider({ children }) {
-  const { user, baseUrl, username, accessToken } = useAuth();
+  const { user, baseUrl } = useAuth();
   const queryClient = useQueryClient();
   const store = useMemo(() => createMessageOutbox({
     senderId: user?.id || '',
@@ -24,7 +24,7 @@ export function MessageOutboxProvider({ children }) {
       void queryClient.invalidateQueries({ queryKey: ['messages', payload.conversation_id] });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.conversations });
     },
-  }), [user?.id, baseUrl, username, accessToken, queryClient]);
+  }), [user?.id, baseUrl, queryClient]);
 
   useEffect(() => {
     store.setActive(true);

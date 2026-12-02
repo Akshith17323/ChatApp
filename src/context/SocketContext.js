@@ -122,7 +122,7 @@ export function SocketProvider({ children }) {
       disconnectSocket();
       setIsConnected(false);
     };
-  }, [isAuthenticated, username, password, baseUrl]);
+  }, [isAuthenticated, accessToken, username, baseUrl]);
 
   const joinConversation = useCallback((conversationId) => {
     const socket = getSocket();
