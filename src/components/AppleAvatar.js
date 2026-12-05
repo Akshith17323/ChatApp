@@ -69,7 +69,7 @@ export default function AppleAvatar({
             },
           ]}
         >
-          <Ionicons name="people" size={subFontSize + 2} color="#FFFFFF" />
+          <Ionicons name="people" size={subFontSize + 2} color={colors.onPrimary} />
         </View>
         {/* Front circle */}
         <View
@@ -85,7 +85,7 @@ export default function AppleAvatar({
             },
           ]}
         >
-          <Text style={[styles.initialsText, { fontSize: subFontSize }]}>
+          <Text style={[styles.initialsText, { color: colors.onPrimary, fontSize: subFontSize }]}>
             {memberCount > 0 ? memberCount : 'G'}
           </Text>
         </View>
@@ -106,7 +106,7 @@ export default function AppleAvatar({
           },
         ]}
       >
-        <Text style={[styles.initialsText, { fontSize }]}>{initials}</Text>
+        <Text style={[styles.initialsText, { color: colors.onPrimary, fontSize }]}>{initials}</Text>
       </View>
       {isOnline && !isGroup && (
         <View
@@ -116,6 +116,7 @@ export default function AppleAvatar({
               width: badgeSize,
               height: badgeSize,
               borderRadius: badgeSize / 2,
+              backgroundColor: colors.appIcon,
               borderColor: colors.surface,
             },
           ]}
@@ -131,14 +132,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   initialsText: {
-    color: '#FFFFFF',
     fontWeight: '600',
   },
   onlineBadge: {
     position: 'absolute',
     bottom: 0,
     right: 0,
-    backgroundColor: '#34C759',
     borderWidth: 2,
   },
   groupContainer: {

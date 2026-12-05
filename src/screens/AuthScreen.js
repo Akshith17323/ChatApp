@@ -28,11 +28,11 @@ export default function AuthScreen() {
 
   const handleSubmit = async () => {
     if (!username.trim() || !password.trim()) {
-      setLocalError('Please enter both username and password.');
+      setLocalError('Enter both username and password');
       return;
     }
     if (mode === 'signup' && password.trim().length < 8) {
-      setLocalError('Password must be at least 8 characters long.');
+      setLocalError('Password must be at least 8 characters');
       return;
     }
     setLocalError('');
@@ -68,8 +68,8 @@ export default function AuthScreen() {
             <Text style={styles.title}>{isSignUp ? 'Create Account' : 'Messages'}</Text>
             <Text style={styles.subtitle}>
               {isSignUp
-                ? 'Choose a unique username and secure password.'
-                : 'Sign in to access your synchronized conversations.'}
+                ? 'Choose a username and password'
+                : 'Sign in to your conversations'}
             </Text>
           </Animated.View>
 
@@ -108,7 +108,7 @@ export default function AuthScreen() {
                 style={styles.rowInput}
                 value={username}
                 onChangeText={setUsername}
-                placeholder="e.g. Alex"
+                placeholder="Username"
                 placeholderTextColor={colors.placeholder}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -124,7 +124,7 @@ export default function AuthScreen() {
                 style={styles.rowInput}
                 value={password}
                 onChangeText={setPassword}
-                placeholder={isSignUp ? 'Min 8 characters' : 'Required'}
+                placeholder={isSignUp ? 'At least 8 characters' : 'Password'}
                 placeholderTextColor={colors.placeholder}
                 secureTextEntry
                 accessibilityLabel="Password"
@@ -176,7 +176,7 @@ export default function AuthScreen() {
           </AnimatedPressable>
 
           <Text style={styles.appleFooterNote}>
-            Secured with industry-standard JWT token authentication and encrypted device storage.
+            Secured with JWT authentication and encrypted device storage
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -195,7 +195,7 @@ const createStyles = (colors) =>
     },
     container: {
       paddingHorizontal: 20,
-      paddingTop: 36,
+      paddingTop: 32,
       paddingBottom: 24,
       justifyContent: 'center',
       flexGrow: 1,
@@ -211,32 +211,27 @@ const createStyles = (colors) =>
       backgroundColor: colors.appIcon,
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: colors.shadow,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.12,
-      shadowRadius: 6,
-      elevation: 2,
       marginBottom: 16,
     },
     title: {
       fontSize: 28,
-      fontWeight: '700',
+      fontWeight: '600',
       color: colors.text,
-      letterSpacing: -0.5,
+      letterSpacing: -0.4,
     },
     subtitle: {
       fontSize: 15,
       color: colors.secondaryText,
       textAlign: 'center',
-      marginTop: 6,
+      marginTop: 8,
       lineHeight: 20,
       paddingHorizontal: 16,
     },
     segmentContainer: {
       flexDirection: 'row',
       backgroundColor: colors.input,
-      borderRadius: 10,
-      padding: 3,
+      borderRadius: 12,
+      padding: 4,
       marginBottom: 20,
     },
     segmentTab: {
@@ -247,11 +242,8 @@ const createStyles = (colors) =>
     },
     segmentTabActive: {
       backgroundColor: colors.surface,
-      shadowColor: colors.shadow,
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.1,
-      shadowRadius: 2,
-      elevation: 1,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.separator,
     },
     segmentText: {
       fontSize: 14,
@@ -265,12 +257,9 @@ const createStyles = (colors) =>
     groupedCard: {
       backgroundColor: colors.surface,
       borderRadius: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.separator,
       paddingHorizontal: 16,
-      shadowColor: colors.shadow,
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.06,
-      shadowRadius: 4,
-      elevation: 2,
       marginBottom: 16,
     },
     inputRow: {
@@ -288,7 +277,6 @@ const createStyles = (colors) =>
       flex: 1,
       fontSize: 16,
       color: colors.text,
-      letterSpacing: -0.2,
     },
     rowDivider: {
       height: StyleSheet.hairlineWidth,
@@ -298,9 +286,9 @@ const createStyles = (colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: colors.dangerSoft,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderRadius: 12,
       marginBottom: 16,
       gap: 8,
     },
@@ -316,24 +304,18 @@ const createStyles = (colors) =>
       borderRadius: 12,
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: colors.shadow,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.12,
-      shadowRadius: 4,
-      elevation: 2,
     },
     continueButtonDisabled: {
       opacity: 0.5,
     },
     continueButtonText: {
       color: colors.onPrimary,
-      fontSize: 17,
+      fontSize: 16,
       fontWeight: '600',
-      letterSpacing: -0.3,
     },
     switchModeButton: {
       alignItems: 'center',
-      paddingVertical: 14,
+      paddingVertical: 12,
     },
     switchModeText: {
       color: colors.primary,
