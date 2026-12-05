@@ -296,7 +296,7 @@ export default function NewChatScreen({ navigation }) {
             style={styles.toTextInput}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder={selectedUserIds.length === 0 ? 'Search name' : ''}
+            placeholder={selectedUserIds.length === 0 ? 'Search' : ''}
             placeholderTextColor={colors.placeholder}
             autoCapitalize="none"
             accessibilityLabel="Search contacts"
@@ -374,11 +374,8 @@ const createStyles = (colors) => StyleSheet.create({
     bottom: 2,
     borderRadius: 6,
     backgroundColor: colors.surface,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.12,
-    shadowRadius: 2,
-    elevation: 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
   },
   segmentText: {
     fontSize: 13,
@@ -411,7 +408,7 @@ const createStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.outgoingBubble,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: 8,
   },
   createGroupAppleBtnDisabled: {
     backgroundColor: colors.surfaceMuted,
@@ -426,11 +423,11 @@ const createStyles = (colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
   toLabel: {
     fontSize: 16,
@@ -440,7 +437,7 @@ const createStyles = (colors) => StyleSheet.create({
   chipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
   contactChip: {
     flexDirection: 'row',
@@ -486,7 +483,6 @@ const createStyles = (colors) => StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: colors.text,
-    letterSpacing: -0.3,
   },
   userBio: {
     fontSize: 13,
@@ -536,8 +532,8 @@ const createStyles = (colors) => StyleSheet.create({
   },
   retryBtn: {
     marginTop: 12,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     backgroundColor: colors.surfaceMuted,
     borderRadius: 12,
   },

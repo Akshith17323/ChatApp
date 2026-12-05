@@ -52,7 +52,6 @@ export default function SettingsScreen() {
                 </Text>
               ) : null}
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.secondaryText} />
           </View>
         </View>
 
@@ -82,7 +81,7 @@ export default function SettingsScreen() {
           ))}
         </View>
         <Text style={styles.appearanceNote}>
-          {storageError || 'System follows your device. Your selection is saved on this device.'}
+          {storageError || 'System follows your device; saved on this device'}
         </Text>
 
         {/* Server Configuration Section */}
@@ -126,7 +125,7 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={styles.footerNote}>
-          Messages are secured with JWT access and refresh token authentication.
+          Secured with JWT access and refresh tokens
         </Text>
       </Animated.ScrollView>
     </SafeAreaView>
@@ -143,14 +142,14 @@ const createStyles = (colors) => StyleSheet.create({
   },
   contentContainer: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 36,
+    paddingTop: 16,
+    paddingBottom: 32,
   },
   largeTitle: {
-    fontSize: 34,
-    fontWeight: '700',
+    fontSize: 32,
+    fontWeight: '600',
     color: colors.text,
-    letterSpacing: -0.6,
+    letterSpacing: -0.4,
     marginBottom: 16,
   },
   sectionHeader: {
@@ -164,18 +163,15 @@ const createStyles = (colors) => StyleSheet.create({
   groupedCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
     overflow: 'hidden',
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
   },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    gap: 14,
+    gap: 12,
   },
   profileTextCol: {
     flex: 1,
@@ -184,47 +180,17 @@ const createStyles = (colors) => StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: colors.text,
-    letterSpacing: -0.3,
   },
   profileSubtext: {
     fontSize: 13,
     color: colors.secondaryText,
-    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+    marginTop: 4,
   },
   profileBio: {
     fontSize: 13,
     color: colors.secondaryText,
-    marginTop: 3,
-  },
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  fieldLabel: {
-    width: 60,
-    fontSize: 16,
-    color: colors.text,
-    fontWeight: '400',
-  },
-  fieldInput: {
-    flex: 1,
-    fontSize: 16,
-    color: colors.text,
-    letterSpacing: -0.2,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  actionRowText: {
-    fontSize: 16,
-    color: colors.primary,
-    letterSpacing: -0.3,
+    marginTop: 4,
   },
   dangerRow: {
     paddingVertical: 12,
@@ -234,7 +200,6 @@ const createStyles = (colors) => StyleSheet.create({
     fontSize: 16,
     color: colors.danger,
     fontWeight: '500',
-    letterSpacing: -0.3,
   },
   infoRow: {
     flexDirection: 'row',
@@ -255,60 +220,6 @@ const createStyles = (colors) => StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
     marginLeft: 16,
-  },
-  presetsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 8,
-    marginBottom: 4,
-    paddingHorizontal: 4,
-  },
-  presetChip: {
-    backgroundColor: colors.surfaceMuted,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-  presetChipActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-  },
-  presetChipText: {
-    fontSize: 12,
-    color: colors.text,
-    fontWeight: '500',
-  },
-  presetChipTextActive: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  statusBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 10,
-    gap: 8,
-  },
-  successBanner: {
-    backgroundColor: colors.successSoft,
-  },
-  errorBanner: {
-    backgroundColor: colors.dangerSoft,
-  },
-  statusBannerText: {
-    fontSize: 13,
-    flex: 1,
-    lineHeight: 18,
-  },
-  successText: {
-    color: colors.success,
-  },
-  errorText: {
-    color: colors.danger,
   },
   footerNote: {
     fontSize: 12,
