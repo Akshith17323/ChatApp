@@ -1,5 +1,15 @@
 # Architecture & Design Decisions
 
+### 2026-12-05: Keyboard Handling in the Chat Composer
+- **Options Considered:**
+  - Option A: `KeyboardAvoidingView` with `behavior="padding"` on both platforms
+  - Option B: `android.softwareKeyboardLayoutMode: "pan"` in `app.json`
+  - Option C: Add `react-native-keyboard-controller` plus a provider at the app root
+- **Decision:** Option A. One-line change in `src/screens/ChatRoomScreen.js`; iOS keeps `headerHeight` as the vertical offset, Android uses `0`.
+- **Why:** Android edge-to-edge (mandatory from Android 15, and in Expo SDK 54+) means the OS no longer shrinks the window for the keyboard. RN 0.86+ fixed `KeyboardAvoidingView` for that case, so no new dependency is needed.
+- **My reasoning:** "option A"
+- **What would make us revisit:** If Android still hides the composer after testing, or the composer jumps on IME height changes (emoji panel).
+
 ### 2026-11-30: JWT Token-Based Authentication & Server IP Decoupling
 - **Options Considered:**
   - Option A: Dual-Token Architecture (Access Token + Refresh Token with `expo-secure-store`)
