@@ -238,9 +238,10 @@ export class MessageService {
       const bodyPreview = (response as any).content || (file ? `Sent file: ${file.name}` : 'Sent a photo');
 
       for (const recipient of participants) {
-        if (recipient.id !== senderId && (recipient as any).pushToken) {
+        const pushToken = (recipient as any).pushToken?.trim();
+        if (recipient.id !== senderId && pushToken) {
           void this.fcmService.sendPushNotification({
-            token: (recipient as any).pushToken,
+            token: pushToken,
             title: senderName,
             body: bodyPreview,
             data: {
@@ -262,7 +263,7 @@ export class MessageService {
   async deleteMessage(messageId: string, userId: string) {
     const message = await this.prisma.message.findUnique({
       where: { id: messageId },
-      select: { id: true, senderId: true, conversationId: true },
+      select: { id: true, senderId: true, conversationId: true, fileId: true },
     });
     if (!message) {
       throw new NotFoundException(`Message '${messageId}' not found`);
@@ -272,6 +273,13 @@ export class MessageService {
     }
 
     await this.prisma.message.delete({ where: { id: messageId } });
+
+    if (message.fileId) {
+      const remainingRefs = await this.prisma.message.count({ where: { fileId: message.fileId } });
+      if (remainingRefs === 0) {
+        await this.prisma.file.delete({ where: { id: message.fileId } }).catch(() => {});
+      }
+    }
 
     try {
       this.chatGateway?.broadcastDeletedMessage(message.conversationId, messageId);

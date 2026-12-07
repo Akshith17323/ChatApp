@@ -11,6 +11,7 @@ const BOT_USER = { name: 'FactBot' };
 export class BotService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BotService.name);
   private timer: NodeJS.Timeout | null = null;
+  private stopped = false;
   private botUserId: string | null = null;
   private factIndex = 0;
 
@@ -21,22 +22,29 @@ export class BotService implements OnModuleInit, OnModuleDestroy {
   ) { }
 
   async onModuleInit() {
+    this.stopped = false;
     this.logger.log('Bot simulation enabled (BOT_MODE=true)');
     await this.seedBotUser();
 
-    // Start 10-second ticker
-    this.timer = setInterval(() => {
-      this.sendBotMessages();
-    }, 10_000);
+    this.scheduleNextTick();
 
     this.logger.log(
       `FactBot active (${BOT_USER.name}): sending facts every 10s to all real users.`,
     );
   }
 
+  private scheduleNextTick() {
+    if (this.stopped) return;
+    this.timer = setTimeout(async () => {
+      await this.sendBotMessages();
+      this.scheduleNextTick();
+    }, 10_000);
+  }
+
   onModuleDestroy() {
+    this.stopped = true;
     if (this.timer) {
-      clearInterval(this.timer);
+      clearTimeout(this.timer);
       this.timer = null;
       this.logger.log('Bot simulation stopped.');
     }

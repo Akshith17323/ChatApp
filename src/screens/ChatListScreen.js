@@ -25,7 +25,7 @@ export default function ChatListScreen({ navigation }) {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(createStyles);
   const { user } = useAuth();
-  const { onlineUserIds, socket } = useSocket();
+  const { onlineUserIds, socket, isConnected } = useSocket();
   const [searchQuery, setSearchQuery] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const {
@@ -33,7 +33,7 @@ export default function ChatListScreen({ navigation }) {
     isLoading,
     refetch,
     error,
-  } = useConversations();
+  } = useConversations({ refetchInterval: isConnected ? 30000 : 5000 });
 
   const { data: users } = useUsers();
 

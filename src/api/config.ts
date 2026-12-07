@@ -18,6 +18,7 @@ let currentConfig: ApiConfig = {
 
 let currentAccessToken: string | null = null;
 let onAuthFailureCallback: (() => void) | null = null;
+let onTokenRefreshCallback: ((token: string) => void) | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 
 export function setApiConfig(config: Partial<ApiConfig>) {
@@ -43,6 +44,10 @@ export function getAccessToken(): string | null {
 
 export function setOnAuthFailure(callback: (() => void) | null) {
   onAuthFailureCallback = callback;
+}
+
+export function setOnTokenRefresh(callback: ((token: string) => void) | null) {
+  onTokenRefreshCallback = callback;
 }
 
 /**
@@ -95,6 +100,7 @@ async function refreshAccessToken(): Promise<string | null> {
 
     const data = await response.json();
     setAccessToken(data.accessToken);
+    if (onTokenRefreshCallback) onTokenRefreshCallback(data.accessToken);
     if (data.refreshToken) {
       await secureStorage.setRefreshToken(data.refreshToken);
     }
