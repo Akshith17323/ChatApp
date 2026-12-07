@@ -133,8 +133,11 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    // Rotate refresh token: remove old one
-    await this.prisma.refreshToken.delete({ where: { id: tokenRecord.id } });
+    // Rotate refresh token atomically so concurrent refreshes cannot replay the same token
+    const deleted = await this.prisma.refreshToken.deleteMany({ where: { id: tokenRecord.id } });
+    if (deleted.count !== 1) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
 
     const newAccessToken = signAccessToken({ sub: tokenRecord.user.id, username: tokenRecord.user.name });
     const newRefreshToken = signRefreshToken({ sub: tokenRecord.user.id, username: tokenRecord.user.name });
