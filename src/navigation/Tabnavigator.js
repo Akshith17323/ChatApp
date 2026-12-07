@@ -1,5 +1,6 @@
 import React from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,13 +12,15 @@ const Tab = createBottomTabNavigator();
 
 export default function TabNavigator() {
   const { colors, isDark } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 8);
   const tabBarStyle = {
     backgroundColor: colors.surface,
     borderTopColor: colors.separator,
     borderTopWidth: StyleSheet.hairlineWidth,
     elevation: isDark ? 0 : 2,
-    height: Platform.OS === 'android' ? 60 : 84,
-    paddingBottom: Platform.OS === 'android' ? 8 : 28,
+    height: 52 + bottomInset,
+    paddingBottom: bottomInset,
     paddingTop: 8,
   };
 

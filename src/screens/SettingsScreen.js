@@ -44,7 +44,7 @@ export default function SettingsScreen() {
                 {user?.name || username || 'Not Signed In'}
               </Text>
               <Text style={styles.profileSubtext}>
-                {user?.id ? `ID: ${user.id}` : 'Local Profile'}
+                {user?.id ? 'Signed in' : 'Local profile'}
               </Text>
               {user?.bio ? (
                 <Text style={styles.profileBio} numberOfLines={1}>
@@ -109,24 +109,10 @@ export default function SettingsScreen() {
         <Text style={styles.sectionHeader}>About</Text>
         <View style={styles.groupedCard}>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Client</Text>
-            <Text style={styles.infoValue}>Messages theme</Text>
-          </View>
-          <View style={styles.rowDivider} />
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Backend</Text>
-            <Text style={styles.infoValue}>NestJS + Prisma</Text>
-          </View>
-          <View style={styles.rowDivider} />
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>API architecture</Text>
-            <Text style={styles.infoValue}>REST / JWT Bearer Auth</Text>
+            <Text style={styles.infoLabel}>Version</Text>
+            <Text style={styles.infoValue}>1.0.0</Text>
           </View>
         </View>
-
-        <Text style={styles.footerNote}>
-          Secured with JWT access and refresh tokens
-        </Text>
       </Animated.ScrollView>
     </SafeAreaView>
   );
@@ -220,14 +206,6 @@ const createStyles = (colors) => StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
     marginLeft: 16,
-  },
-  footerNote: {
-    fontSize: 12,
-    color: colors.secondaryText,
-    textAlign: 'center',
-    marginTop: 24,
-    paddingHorizontal: 20,
-    lineHeight: 16,
   },
   appearanceRow: {
     flexDirection: 'row',

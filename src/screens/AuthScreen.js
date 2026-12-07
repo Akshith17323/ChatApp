@@ -174,10 +174,6 @@ export default function AuthScreen() {
                 : "Don't have an account? Create one"}
             </Text>
           </AnimatedPressable>
-
-          <Text style={styles.appleFooterNote}>
-            Secured with JWT authentication and encrypted device storage
-          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -321,13 +317,5 @@ const createStyles = (colors) =>
       color: colors.primary,
       fontSize: 14,
       fontWeight: '500',
-    },
-    appleFooterNote: {
-      fontSize: 12,
-      color: colors.secondaryText,
-      textAlign: 'center',
-      marginTop: 12,
-      lineHeight: 16,
-      paddingHorizontal: 20,
     },
   });
