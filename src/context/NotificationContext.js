@@ -6,7 +6,7 @@ import React, {
   useCallback,
   useRef,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from './AuthContext';
 import { useSocket } from './SocketContext';
@@ -134,15 +134,17 @@ export function NotificationProvider({ children }) {
         conversationTitle,
       };
 
-      // 1. Trigger native device notification (heads-up banner / sound)
-      void presentLocalNotification({
-        title: notifPayload.title,
-        body: notifPayload.body,
-        data: {
-          conversationId,
-          conversationTitle,
-        },
-      });
+      // 1. Trigger native device notification only when app is not active in foreground
+      if (AppState.currentState !== 'active') {
+        void presentLocalNotification({
+          title: notifPayload.title,
+          body: notifPayload.body,
+          data: {
+            conversationId,
+            conversationTitle,
+          },
+        });
+      }
 
       // 2. Display smooth in-app floating banner
       if (autoDismissTimerRef.current) {

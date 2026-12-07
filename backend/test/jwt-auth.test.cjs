@@ -2,7 +2,9 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { AuthService } = require('../dist/auth/auth.service');
 const { AuthGuard } = require('../dist/auth/auth.guard');
-const { signAccessToken, signRefreshToken, readBearerToken } = require('../dist/auth/auth.util');
+const { signAccessToken, readBearerToken, enforceAuthRateLimit } = require('../dist/auth/auth.util');
+const { ChatGateway } = require('../dist/message/chat.gateway');
+const { isPublicAddress } = require('../dist/common/remote-fetch.util');
 
 const ALICE_ID = '64b8f9e2c4a3b12d4e5f6789';
 const hasStatus = (status) => (error) => error.getStatus?.() === status;
@@ -58,8 +60,20 @@ function makeMockPrisma() {
         }
       },
       deleteMany: async ({ where }) => {
-        if (where.tokenHash) refreshTokens.delete(where.tokenHash);
-        return { count: 1 };
+        if (where.tokenHash) {
+          const had = refreshTokens.delete(where.tokenHash);
+          return { count: had ? 1 : 0 };
+        }
+        if (where.id) {
+          for (const [hash, rec] of refreshTokens.entries()) {
+            if (rec.id === where.id) {
+              refreshTokens.delete(hash);
+              return { count: 1 };
+            }
+          }
+          return { count: 0 };
+        }
+        return { count: 0 };
       },
     },
   };
@@ -165,6 +179,50 @@ test('AuthGuard allows valid Bearer token and rejects invalid token', async () =
   };
 
   await assert.rejects(guard.canActivate(invalidCtx), hasStatus(401));
+});
+
+test('enforceAuthRateLimit blocks after limit is exceeded for an IP', () => {
+  const ip = `test-ip-${Date.now()}`;
+  for (let i = 0; i < 3; i++) {
+    enforceAuthRateLimit(ip, 3, 60_000);
+  }
+  assert.throws(() => enforceAuthRateLimit(ip, 3, 60_000), hasStatus(429));
+});
+
+test('ChatGateway.handleMessageRead persists read status in database before broadcasting', async () => {
+  let updatedData = null;
+  const emitted = [];
+  const prisma = {
+    message: {
+      findUnique: async () => ({
+        id: 'msg-1',
+        conversationId: 'conv-1',
+        status: { sender1: { delivered: true, read: true }, reader1: { delivered: false, read: false } },
+      }),
+      update: async ({ data }) => {
+        updatedData = data;
+        return data;
+      },
+    },
+  };
+  const gateway = new ChatGateway(prisma);
+  const client = {
+    data: { user: { id: 'reader1', name: 'Reader' } },
+    rooms: new Set(['conv:conv-1']),
+    to: () => ({ emit: (event, payload) => emitted.push({ event, payload }) }),
+  };
+
+  await gateway.handleMessageRead(client, { conversationId: 'conv-1', messageId: 'msg-1' });
+  assert.deepEqual(updatedData.status.reader1, { delivered: true, read: true });
+  assert.equal(emitted.length, 1);
+  assert.equal(emitted[0].event, 'message:read');
+});
+
+test('isPublicAddress rejects private/metadata IPs and allows public IPs', () => {
+  assert.equal(isPublicAddress('127.0.0.1'), false);
+  assert.equal(isPublicAddress('169.254.169.254'), false);
+  assert.equal(isPublicAddress('::1'), false);
+  assert.equal(isPublicAddress('8.8.8.8'), true);
 });
 
 test('AuthService rejects expired refresh token record and deletes it', async () => {

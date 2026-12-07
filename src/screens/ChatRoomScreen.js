@@ -73,6 +73,16 @@ export default function ChatRoomScreen({ route, navigation }) {
   const scrollMetrics = useRef({ height: 0, offset: 0 });
   const historyScrollAnchor = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const inFlightFileIdsRef = useRef(new Set());
+
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
+      }
+    };
+  }, [conversationId]);
 
   useLayoutEffect(() => {
     isNearBottom.current = true;
@@ -84,6 +94,7 @@ export default function ChatRoomScreen({ route, navigation }) {
 
   const {
     socket,
+    isConnected,
     joinConversation,
     leaveConversation,
     sendTypingStart,
@@ -157,7 +168,7 @@ export default function ChatRoomScreen({ route, navigation }) {
     isLoading,
     refetch,
     error,
-  } = useMessages(conversationId);
+  } = useMessages(conversationId, undefined, { refetchInterval: isConnected ? 30000 : 3000 });
 
   // Real-time message push & deletion listener
   useEffect(() => {
@@ -301,7 +312,8 @@ export default function ChatRoomScreen({ route, navigation }) {
           !m.localImageUri &&
           (m.file?.kind === 'IMAGE' ||
             (!m.file?.kind && (!m.file?.mimeType || m.file?.mimeType.startsWith('image/')))) &&
-          !webImageUris[m.fileId]
+          !webImageUris[m.fileId] &&
+          !inFlightFileIdsRef.current.has(m.fileId)
       )
       .map((m) => m.fileId);
 
@@ -309,6 +321,7 @@ export default function ChatRoomScreen({ route, navigation }) {
 
     let cancelled = false;
     for (const fileId of fileIdsToFetch) {
+      inFlightFileIdsRef.current.add(fileId);
       fileApi
         .getFile(fileId)
         .then((file) => {
@@ -320,7 +333,10 @@ export default function ChatRoomScreen({ route, navigation }) {
             setWebImageUris((prev) => ({ ...prev, [fileId]: uri }));
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          inFlightFileIdsRef.current.delete(fileId);
+        });
     }
 
     return () => {

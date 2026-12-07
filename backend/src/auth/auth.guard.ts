@@ -72,9 +72,8 @@ export class AuthGuard implements CanActivate {
       attempt = { expiresAt: now + 60_000, requests: 0, failures: 0 };
       this.attempts.set(ip, attempt);
     }
-    if (++attempt.requests > 120 || attempt.failures >= 10 || this.activeChecks >= 4) this.tooManyRequests();
+    if (++attempt.requests > 120 || attempt.failures >= 10) this.tooManyRequests();
 
-    this.activeChecks++;
     try {
       const authHeader = request.headers['authorization'];
       if (!authHeader) {
@@ -89,13 +88,19 @@ export class AuthGuard implements CanActivate {
         return true;
       }
 
-      // 2. Legacy Basic Auth
+      // 2. Legacy Basic Auth (bounded concurrency because scrypt is CPU/memory-heavy)
       if (typeof authHeader === 'string' && /^Basic /i.test(authHeader.trim())) {
-        const { username, password } = readBasicCredentials(authHeader);
-        if (username.toLowerCase() === 'factbot') throw new UnauthorizedException('Invalid username or password');
-        const user = await this.authenticate(username, password);
-        request.user = { id: user.id, name: user.name };
-        return true;
+        if (this.activeChecks >= 4) this.tooManyRequests();
+        this.activeChecks++;
+        try {
+          const { username, password } = readBasicCredentials(authHeader);
+          if (username.toLowerCase() === 'factbot') throw new UnauthorizedException('Invalid username or password');
+          const user = await this.authenticate(username, password);
+          request.user = { id: user.id, name: user.name };
+          return true;
+        } finally {
+          this.activeChecks--;
+        }
       }
 
       throw new UnauthorizedException('Unsupported Authorization scheme');
@@ -105,8 +110,6 @@ export class AuthGuard implements CanActivate {
         response.setHeader('WWW-Authenticate', 'Bearer realm="ChatApp", charset="UTF-8"');
       }
       throw error;
-    } finally {
-      this.activeChecks--;
     }
   }
 

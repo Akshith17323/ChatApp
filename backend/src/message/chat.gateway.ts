@@ -12,10 +12,16 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { readBasicCredentials, verifyPassword, matchesLegacyPassword, verifyAccessToken } from '../auth/auth.util';
 
+const wsCorsOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : process.env.NODE_ENV === 'production'
+    ? []
+    : true;
+
 @Injectable()
 @WebSocketGateway({
   cors: {
-    origin: true,
+    origin: wsCorsOrigins,
     credentials: true,
   },
 })
@@ -235,6 +241,23 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     if (!client.rooms.has(`conv:${data.conversationId}`)) {
       return;
+    }
+
+    const message = await this.prisma.message.findUnique({
+      where: { id: data.messageId },
+      select: { id: true, conversationId: true, status: true },
+    });
+    if (!message || message.conversationId !== data.conversationId) {
+      return;
+    }
+
+    const status = (message.status as Record<string, { delivered: boolean; read: boolean }>) || {};
+    if (!status[user.id]?.read) {
+      status[user.id] = { delivered: true, read: true };
+      await this.prisma.message.update({
+        where: { id: message.id },
+        data: { status },
+      });
     }
 
     client.to(`conv:${data.conversationId}`).emit('message:read', {
