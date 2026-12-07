@@ -1,0 +1,504 @@
+<!doctype html>
+<!--
+  Landing page for the chat app.
+
+  To go live, swap these three things:
+    1. The three <img src="screenshots/..."> sources in the Screenshots section.
+    2. The DOWNLOAD links in the Downloads section (GitHub Releases recommended).
+    3. APP_URL below once the web build is deployed at /app/.
+
+  The web app is served from /app/ on the same domain so there is no CORS
+  configuration to do. Build it with:
+    npx expo export --platform web --output-dir dist
+  after setting "experiments": { "baseUrl": "/app" } in app.json.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat</title>
+    <meta name="description" content="A real-time chat app. Chat in the browser, or download the mobile app." />
+    <link rel="icon" href="favicon.ico" />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --bg-alt: #f6f6f8;
+        --text: #171719;
+        --text-muted: #6d6d73;
+        --border: #e5e5ea;
+        --primary: #0066d6;
+        --on-primary: #ffffff;
+        --green: #34c759;
+        --frame: #1c1c1e;
+        --radius: 16px;
+        --max: 1080px;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #000000;
+          --bg-alt: #101012;
+          --text: #f5f5f7;
+          --text-muted: #aeaeb2;
+          --border: #2c2c2e;
+          --primary: #64a8ff;
+          --on-primary: #04182b;
+          --frame: #1c1c1e;
+        }
+      }
+
+      * { box-sizing: border-box; }
+
+      html { scroll-behavior: smooth; }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+        font-size: 17px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a { color: inherit; text-decoration: none; }
+
+      .wrap {
+        max-width: var(--max);
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* ---------- nav ---------- */
+
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: color-mix(in srgb, var(--bg) 85%, transparent);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      nav .wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        height: 60px;
+      }
+
+      .mark {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--green);
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+
+      .mark svg { display: block; }
+
+      .brand {
+        font-weight: 600;
+        font-size: 16px;
+        margin-right: auto;
+      }
+
+      nav a.link {
+        font-size: 15px;
+        color: var(--text-muted);
+        padding: 8px 12px;
+        border-radius: 8px;
+      }
+
+      nav a.link:hover { color: var(--text); }
+
+      nav a.link.primary {
+        color: #fff;
+        background: var(--primary);
+        font-weight: 500;
+      }
+
+      nav a.link.primary:hover { color: #fff; opacity: 0.9; }
+
+      /* ---------- hero ---------- */
+
+      header {
+        padding: 88px 0 64px;
+        text-align: center;
+      }
+
+      h1 {
+        font-size: clamp(36px, 6vw, 60px);
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        font-weight: 700;
+        margin: 0 0 20px;
+      }
+
+      .lede {
+        font-size: clamp(17px, 2.2vw, 20px);
+        color: var(--text-muted);
+        max-width: 560px;
+        margin: 0 auto 36px;
+        line-height: 1.45;
+      }
+
+      .actions {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 48px;
+        padding: 0 24px;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 500;
+        border: 1px solid transparent;
+        transition: transform 0.12s ease, opacity 0.12s ease;
+      }
+
+      .btn:active { transform: scale(0.985); }
+
+      .btn-primary { background: var(--primary); color: #fff; }
+      .btn-primary:hover { opacity: 0.92; }
+
+      .btn-secondary {
+        background: transparent;
+        color: var(--text);
+        border-color: var(--border);
+      }
+
+      .btn-secondary:hover { border-color: var(--text-muted); }
+
+      /* ---------- screenshots ---------- */
+
+      .screens {
+        background: var(--bg-alt);
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        padding: 72px 0;
+      }
+
+      .phones {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 28px;
+        align-items: center;
+        justify-items: center;
+        max-width: 780px;
+        margin: 0 auto;
+      }
+
+      .phone {
+        width: 100%;
+        max-width: 236px;
+        background: var(--frame);
+        border-radius: 32px;
+        padding: 10px;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.16);
+      }
+
+      .phone .screen {
+        border-radius: 24px;
+        overflow: hidden;
+        aspect-ratio: 9 / 17.5;
+        background: var(--bg-alt);
+        display: grid;
+        place-items: center;
+      }
+
+      /* Swap these images for real screenshots. If an image is missing it is
+         removed and the label underneath stays, so the frame never looks broken. */
+      .phone img {
+        grid-area: 1 / 1;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .phone .placeholder {
+        grid-area: 1 / 1;
+        color: var(--text-muted);
+        font-size: 13px;
+        text-align: center;
+        padding: 16px;
+        line-height: 1.4;
+      }
+
+      .phones .phone:nth-child(2) { transform: scale(1.04); }
+
+      /* ---------- features ---------- */
+
+      section.features { padding: 80px 0; }
+
+      h2 {
+        font-size: clamp(26px, 3.4vw, 34px);
+        letter-spacing: -0.02em;
+        font-weight: 650;
+        margin: 0 0 12px;
+      }
+
+      .section-lede {
+        color: var(--text-muted);
+        margin: 0 0 44px;
+        max-width: 560px;
+        font-size: 17px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 32px 40px;
+      }
+
+      .feature h3 {
+        font-size: 16px;
+        font-weight: 600;
+        margin: 0 0 6px;
+        letter-spacing: -0.01em;
+      }
+
+      .feature p {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      /* ---------- downloads ---------- */
+
+      .downloads {
+        background: var(--bg-alt);
+        border-top: 1px solid var(--border);
+        padding: 80px 0;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+        margin-top: 44px;
+      }
+
+      .card {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .card h3 {
+        font-size: 17px;
+        font-weight: 600;
+        margin: 0 0 4px;
+      }
+
+      .card p {
+        margin: 0 0 20px;
+        color: var(--text-muted);
+        font-size: 14px;
+        line-height: 1.45;
+        flex: 1;
+      }
+
+      .card .btn { height: 42px; font-size: 15px; width: 100%; }
+
+      .card.disabled { opacity: 0.55; }
+
+      .card.disabled .btn {
+        pointer-events: none;
+        background: transparent;
+        color: var(--text-muted);
+        border-color: var(--border);
+      }
+
+      /* ---------- footer ---------- */
+
+      footer {
+        padding: 40px 0;
+        border-top: 1px solid var(--border);
+        color: var(--text-muted);
+        font-size: 14px;
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      footer a:hover { color: var(--text); }
+
+      @media (max-width: 860px) {
+        .phones { grid-template-columns: 1fr; max-width: 280px; margin: 0 auto; }
+        .phones .phone:nth-child(2) { transform: none; }
+        .phones .phone:not(:first-child) { display: none; }
+        .grid { grid-template-columns: 1fr 1fr; }
+        .cards { grid-template-columns: 1fr; }
+      }
+
+      @media (max-width: 560px) {
+        .grid { grid-template-columns: 1fr; }
+        header { padding: 56px 0 48px; }
+        nav .wrap { gap: 4px; }
+        nav a.link { padding: 8px; font-size: 14px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .btn { transition: none; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <nav>
+      <div class="wrap">
+        <span class="mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path
+              d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6A1.5 1.5 0 0 1 12.5 11H6l-3 2.5V11H3.5A1.5 1.5 0 0 1 2 9.5v-6Z"
+              fill="#fff"
+            />
+          </svg>
+        </span>
+        <span class="brand">Chat</span>
+        <a class="link" href="#features">Features</a>
+        <a class="link" href="#downloads">Download</a>
+        <a class="link primary" href="APP_URL">Open in browser</a>
+      </div>
+    </nav>
+
+    <header>
+      <div class="wrap">
+        <h1>Messages, without the wait.</h1>
+        <p class="lede">
+          Real-time conversations with typing indicators, read receipts and photo
+          sharing. Use it in your browser, or install it on your phone.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#downloads">Download the app</a>
+          <a class="btn btn-secondary" href="APP_URL">Chat in your browser</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="screens">
+      <div class="wrap">
+        <div class="phones">
+          <div class="phone">
+            <div class="screen">
+              <img src="screenshots/chat-list.png" alt="Chat list" loading="lazy" onerror="this.remove()" />
+              <span class="placeholder">Conversations</span>
+            </div>
+          </div>
+          <div class="phone">
+            <div class="screen">
+              <img src="screenshots/chat-room.png" alt="Chat room" loading="lazy" onerror="this.remove()" />
+              <span class="placeholder">Conversation</span>
+            </div>
+          </div>
+          <div class="phone">
+            <div class="screen">
+              <img src="screenshots/dark-mode.png" alt="Dark mode" loading="lazy" onerror="this.remove()" />
+              <span class="placeholder">Dark mode</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="features" id="features">
+      <div class="wrap">
+        <h2>Built to feel instant</h2>
+        <p class="section-lede">
+          The parts that usually get skipped: what happens when the network drops,
+          and what happens to the message you typed.
+        </p>
+
+        <div class="grid">
+          <div class="feature">
+            <h3>Live delivery</h3>
+            <p>Messages arrive over a persistent connection. No refresh, no polling.</p>
+          </div>
+          <div class="feature">
+            <h3>Survives a bad connection</h3>
+            <p>
+              Sent messages queue locally and retry automatically. You can see
+              exactly what is pending, and resend it yourself if you want.
+            </p>
+          </div>
+          <div class="feature">
+            <h3>Typing indicators</h3>
+            <p>See when someone is replying, and watch it clear on its own.</p>
+          </div>
+          <div class="feature">
+            <h3>Read receipts</h3>
+            <p>Know when a message was delivered and when it was read.</p>
+          </div>
+          <div class="feature">
+            <h3>Photos and files</h3>
+            <p>Share images and attachments with a caption, inline in the conversation.</p>
+          </div>
+          <div class="feature">
+            <h3>Dark mode</h3>
+            <p>Follows your system setting, or set it yourself and it stays.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="downloads" id="downloads">
+      <div class="wrap">
+        <h2>Get the app</h2>
+        <p class="section-lede">Same conversations on every device.</p>
+
+        <div class="cards">
+          <div class="card">
+            <h3>Web</h3>
+            <p>Works in any modern browser. Nothing to install.</p>
+            <a class="btn btn-primary" href="APP_URL">Open the web app</a>
+          </div>
+
+          <div class="card">
+            <h3>Android</h3>
+            <p>Download the APK and install it directly. Android 8 and later.</p>
+            <a class="btn btn-primary" href="RELEASE_URL">Download APK</a>
+          </div>
+
+          <div class="card">
+            <h3>Desktop</h3>
+            <p>A window of its own for macOS and Windows.</p>
+            <a class="btn btn-primary" href="DESKTOP_RELEASE_URL">Download</a>
+          </div>
+
+          <div class="card">
+            <h3>iOS</h3>
+            <p>Coming soon.</p>
+            <a class="btn" href="#downloads">Not yet available</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <footer>
+        <span>&copy; 2026 Chat</span>
+        <span>
+          <a href="RELEASE_URL">All downloads</a>
+        </span>
+      </footer>
+    </div>
+  </body>
+</html>
