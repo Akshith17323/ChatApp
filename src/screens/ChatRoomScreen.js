@@ -12,6 +12,7 @@ import {
   Image,
   Alert,
   Modal,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -383,12 +384,6 @@ export default function ChatRoomScreen({ route, navigation }) {
             <Text style={styles.headerNameText} numberOfLines={1}>
               {title || 'Chat'}
             </Text>
-            <Ionicons
-              name="chevron-forward"
-              size={10}
-              color={colors.secondaryText}
-              style={styles.headerChevron}
-            />
           </View>
         </View>
       ),
@@ -398,19 +393,8 @@ export default function ChatRoomScreen({ route, navigation }) {
         backgroundColor: colors.surface,
       },
       headerShadowVisible: true,
-      headerRight: () => (
-        <AnimatedPressable
-          onPress={() => refetch()}
-          style={styles.headerRefreshBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh messages"
-        >
-          <Ionicons name="refresh-outline" size={24} color={colors.primary} />
-        </AnimatedPressable>
-      ),
     });
-  }, [navigation, title, type, memberCount, refetch, colors, styles]);
+  }, [navigation, title, type, memberCount, colors, styles]);
 
   const handleSend = () => {
     const content = inputRef.current.trim();
@@ -630,7 +614,12 @@ export default function ChatRoomScreen({ route, navigation }) {
             isMine ? styles.myBubbleRow : styles.otherBubbleRow,
           ]}
         >
-          <View
+          <Pressable
+            onLongPress={
+              isMine && !isPending && !isFailed && !!item.id
+                ? () => handleDeleteMessage(item)
+                : undefined
+            }
             style={[
               styles.bubble,
               isMine ? styles.myBubble : styles.otherBubble,
@@ -692,6 +681,7 @@ export default function ChatRoomScreen({ route, navigation }) {
 
             {hasText && (
               <Text
+                selectable
                 style={[
                   styles.bubbleText,
                   isMine ? styles.myBubbleText : styles.otherBubbleText,
@@ -721,23 +711,8 @@ export default function ChatRoomScreen({ route, navigation }) {
                   style={styles.checkIcon}
                 />
               )}
-              {isMine && !isPending && !isFailed && !!item.id && (
-                <AnimatedPressable
-                  onPress={() => handleDeleteMessage(item)}
-                  style={styles.deleteIconBtn}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Delete message"
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={11}
-                    color={colors.onPrimaryMuted}
-                  />
-                </AnimatedPressable>
-              )}
             </View>
-          </View>
+          </Pressable>
         </View>
 
         {isPending && (
@@ -818,7 +793,10 @@ export default function ChatRoomScreen({ route, navigation }) {
             data={messages}
             keyExtractor={(item) => getMessageKey(item, localMessageKeys)}
             renderItem={renderMessageItem}
-            contentContainerStyle={styles.messagesList}
+            contentContainerStyle={[
+              styles.messagesList,
+              messages.length === 0 && styles.messagesListEmpty,
+            ]}
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
             keyboardShouldPersistTaps="handled"
             initialNumToRender={20}
@@ -845,9 +823,6 @@ export default function ChatRoomScreen({ route, navigation }) {
                     )}
                   </View>
                 ) : null}
-                <View style={styles.dateStampContainer}>
-                  <Text style={styles.dateStampText}>Messages</Text>
-                </View>
                 {error && (
                   <Animated.View entering={motion.fade} style={styles.refreshErrorBanner}>
                     <Text style={styles.refreshErrorText}>
@@ -877,8 +852,8 @@ export default function ChatRoomScreen({ route, navigation }) {
                 <Text style={styles.emptyChatTitle}>{title || 'Conversation'}</Text>
                 <Text style={styles.emptyChatSubtitle}>
                   {type === 'GROUP'
-                    ? `Group conversation with ${memberCount || 'several'} members.`
-                    : 'Direct conversation. Say hello.'}
+                    ? `Group conversation with ${memberCount || 'several'} members`
+                    : 'Direct conversation — say hello'}
                 </Text>
               </View>
             )}
@@ -1087,27 +1062,14 @@ const createStyles = (colors) => StyleSheet.create({
     color: colors.text,
     maxWidth: 160,
   },
-  headerChevron: {
-    marginLeft: 2,
-  },
-  headerRefreshBtn: {
-    padding: 6,
-    marginRight: 4,
-  },
-  dateStampContainer: {
-    alignItems: 'center',
-    marginVertical: 12,
-  },
-  dateStampText: {
-    fontSize: 12,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
-    color: colors.secondaryText,
-  },
   messagesList: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 16,
+  },
+  messagesListEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   messageWrapper: {
     marginBottom: 8,
@@ -1436,10 +1398,6 @@ const createStyles = (colors) => StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     color: colors.primary,
-  },
-  deleteIconBtn: {
-    marginLeft: 8,
-    padding: 2,
   },
   typingIndicatorRow: {
     paddingHorizontal: 16,
