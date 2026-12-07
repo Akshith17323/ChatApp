@@ -808,7 +808,7 @@ export default function ChatRoomScreen({ route, navigation }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}
         style={styles.container}
       >
@@ -1115,8 +1115,9 @@ const createStyles = (colors) => StyleSheet.create({
     marginVertical: 12,
   },
   dateStampText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
+    fontVariant: ['tabular-nums'],
     color: colors.secondaryText,
   },
   messagesList: {
@@ -1125,7 +1126,7 @@ const createStyles = (colors) => StyleSheet.create({
     paddingBottom: 16,
   },
   messageWrapper: {
-    marginBottom: 6,
+    marginBottom: 8,
   },
   groupSenderLabel: {
     fontSize: 11,
@@ -1144,7 +1145,7 @@ const createStyles = (colors) => StyleSheet.create({
   },
   bubble: {
     maxWidth: '74%',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 16,
   },
@@ -1158,8 +1159,7 @@ const createStyles = (colors) => StyleSheet.create({
   },
   bubbleText: {
     fontSize: 16,
-    lineHeight: 21,
-    letterSpacing: -0.3,
+    lineHeight: 22,
   },
   myBubbleText: {
     color: colors.onPrimary,
@@ -1198,11 +1198,11 @@ const createStyles = (colors) => StyleSheet.create({
     marginTop: 4,
   },
   retryBtn: {
-    marginTop: 14,
-    paddingVertical: 6,
+    marginTop: 16,
+    paddingVertical: 8,
     paddingHorizontal: 16,
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 14,
+    borderRadius: 12,
   },
   retryBtnText: {
     color: colors.primary,
@@ -1212,7 +1212,7 @@ const createStyles = (colors) => StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingTop: 8,
     backgroundColor: colors.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -1238,15 +1238,14 @@ const createStyles = (colors) => StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingLeft: 14,
+    paddingLeft: 12,
     paddingRight: 4,
-    paddingVertical: 3,
+    paddingVertical: 4,
   },
   textInput: {
     flex: 1,
     fontSize: 16,
     color: colors.text,
-    letterSpacing: -0.3,
     paddingTop: Platform.OS === 'android' ? 4 : 5,
     paddingBottom: Platform.OS === 'android' ? 4 : 5,
     textAlignVertical: 'center',
@@ -1267,7 +1266,7 @@ const createStyles = (colors) => StyleSheet.create({
   imageBubble: {
     paddingHorizontal: 4,
     paddingTop: 4,
-    paddingBottom: 6,
+    paddingBottom: 8,
   },
   messageImage: {
     width: 220,
@@ -1276,19 +1275,20 @@ const createStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   captionText: {
-    marginTop: 6,
+    marginTop: 8,
     marginHorizontal: 8,
   },
   bubbleFooterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    marginTop: 3,
-    gap: 3,
+    marginTop: 4,
+    gap: 4,
   },
   bubbleTimeText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '400',
+    fontVariant: ['tabular-nums'],
   },
   myBubbleTimeText: {
     color: colors.onPrimaryMuted,
@@ -1307,10 +1307,9 @@ const createStyles = (colors) => StyleSheet.create({
   },
   emptyChatTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.text,
     marginTop: 12,
-    letterSpacing: -0.3,
   },
   emptyChatSubtitle: {
     fontSize: 13,
@@ -1334,8 +1333,8 @@ const createStyles = (colors) => StyleSheet.create({
     alignSelf: 'flex-end',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 5,
+    gap: 8,
+    marginTop: 4,
     marginBottom: 4,
   },
   localStatusText: {
@@ -1345,8 +1344,8 @@ const createStyles = (colors) => StyleSheet.create({
   failedMessageInfo: {
     alignSelf: 'flex-end',
     maxWidth: '80%',
-    marginTop: 6,
-    marginBottom: 10,
+    marginTop: 8,
+    marginBottom: 12,
   },
   failedMessageTitle: {
     color: colors.danger,
@@ -1357,9 +1356,9 @@ const createStyles = (colors) => StyleSheet.create({
   failedMessageError: {
     color: colors.secondaryText,
     fontSize: 12,
-    lineHeight: 17,
+    lineHeight: 16,
     textAlign: 'right',
-    marginTop: 3,
+    marginTop: 4,
   },
   failedMessageActions: {
     flexDirection: 'row',
@@ -1381,10 +1380,10 @@ const createStyles = (colors) => StyleSheet.create({
   },
   refreshErrorBanner: {
     backgroundColor: colors.dangerSoft,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingTop: 12,
-    marginBottom: 14,
+    marginBottom: 16,
   },
   refreshErrorText: {
     color: colors.danger,
@@ -1430,6 +1429,7 @@ const createStyles = (colors) => StyleSheet.create({
   },
   fileSizeText: {
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
     marginTop: 2,
   },
   fileSizeMine: {
@@ -1443,9 +1443,9 @@ const createStyles = (colors) => StyleSheet.create({
     paddingVertical: 12,
   },
   loadOlderButton: {
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 14,
+    borderRadius: 12,
     backgroundColor: colors.surfaceMuted,
   },
   loadOlderText: {

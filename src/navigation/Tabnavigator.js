@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,24 +10,26 @@ import SettingsScreen from '../screens/SettingsScreen';
 const Tab = createBottomTabNavigator();
 
 export default function TabNavigator() {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
+  const tabBarStyle = {
+    backgroundColor: colors.surface,
+    borderTopColor: colors.separator,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    elevation: isDark ? 0 : 2,
+    height: Platform.OS === 'android' ? 60 : 84,
+    paddingBottom: Platform.OS === 'android' ? 8 : 28,
+    paddingTop: 8,
+  };
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.secondaryText,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.separator,
-          borderTopWidth: 0.5,
-          elevation: 8,
-          height: Platform.OS === 'android' ? 60 : 84,
-          paddingBottom: Platform.OS === 'android' ? 8 : 28,
-          paddingTop: 6,
-        },
+        tabBarStyle,
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
+          fontSize: 12,
+          fontWeight: '500',
         },
         tabBarIcon: ({ color, size, focused }) => {
           let iconName = 'chatbubble-ellipses';
@@ -49,17 +51,7 @@ export default function TabNavigator() {
           return {
             title: 'Messages',
             headerShown: false,
-            tabBarStyle: shouldHideTabBar
-              ? { display: 'none' }
-              : {
-                  backgroundColor: colors.surface,
-                  borderTopColor: colors.separator,
-                  borderTopWidth: 0.5,
-                  elevation: 8,
-                  height: Platform.OS === 'android' ? 60 : 84,
-                  paddingBottom: Platform.OS === 'android' ? 8 : 28,
-                  paddingTop: 6,
-                },
+            tabBarStyle: shouldHideTabBar ? { display: 'none' } : tabBarStyle,
           };
         }}
       />

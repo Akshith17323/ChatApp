@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { AuthService } = require('../dist/auth/auth.service');
 const { AuthGuard } = require('../dist/auth/auth.guard');
-const { signAccessToken, enforceAuthRateLimit } = require('../dist/auth/auth.util');
+const { signAccessToken, readBearerToken, enforceAuthRateLimit } = require('../dist/auth/auth.util');
 const { ChatGateway } = require('../dist/message/chat.gateway');
 const { isPublicAddress } = require('../dist/common/remote-fetch.util');
 
@@ -223,4 +223,67 @@ test('isPublicAddress rejects private/metadata IPs and allows public IPs', () =>
   assert.equal(isPublicAddress('169.254.169.254'), false);
   assert.equal(isPublicAddress('::1'), false);
   assert.equal(isPublicAddress('8.8.8.8'), true);
+});
+
+test('AuthService rejects expired refresh token record and deletes it', async () => {
+  const prisma = makeMockPrisma();
+  const service = new AuthService(prisma);
+
+  const { refreshToken } = await service.register({ username: 'Alice', password: 'password123' });
+  // Expire the stored token record
+  for (const rec of prisma.refreshTokens.values()) {
+    rec.expiresAt = new Date(Date.now() - 1000);
+  }
+
+  await assert.rejects(service.refresh({ refreshToken }), hasStatus(401));
+  assert.equal(prisma.refreshTokens.size, 0);
+});
+
+test('AuthService blocks FactBot registration and login', async () => {
+  const prisma = makeMockPrisma();
+  const service = new AuthService(prisma);
+
+  await assert.rejects(
+    service.register({ username: 'FactBot', password: 'password123' }),
+    hasStatus(400),
+  );
+  await assert.rejects(
+    service.login({ username: 'factbot', password: 'password123' }),
+    hasStatus(401),
+  );
+});
+
+test('AuthService logout revokes refresh token', async () => {
+  const prisma = makeMockPrisma();
+  const service = new AuthService(prisma);
+
+  const { refreshToken } = await service.register({ username: 'Alice', password: 'password123' });
+  assert.equal(prisma.refreshTokens.size, 1);
+
+  const res = await service.logout(refreshToken);
+  assert.deepEqual(res, { success: true });
+  assert.equal(prisma.refreshTokens.size, 0);
+});
+
+test('AuthGuard allows @Public() routes without Authorization header', async () => {
+  const prisma = makeMockPrisma();
+  const reflector = { getAllAndOverride: () => true };
+  const guard = new AuthGuard(prisma, reflector);
+
+  const ctx = {
+    getHandler: () => () => {},
+    getClass: () => class {},
+    switchToHttp: () => ({
+      getRequest: () => ({ headers: {}, ip: '127.0.0.1' }),
+      getResponse: () => ({ setHeader: () => {} }),
+    }),
+  };
+
+  assert.equal(await guard.canActivate(ctx), true);
+});
+
+test('readBearerToken rejects missing or non-Bearer headers', () => {
+  assert.throws(() => readBearerToken(undefined), hasStatus(401));
+  assert.throws(() => readBearerToken('Basic abc123'), hasStatus(401));
+  assert.equal(readBearerToken('Bearer my.jwt.token'), 'my.jwt.token');
 });

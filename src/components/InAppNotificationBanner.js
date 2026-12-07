@@ -73,10 +73,11 @@ export default function InAppNotificationBanner({
         style={[
           styles.card,
           {
-            backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
+            backgroundColor: colors.surface,
             borderColor: colors.separator,
-            shadowColor: isDark ? '#000000' : '#8E8E93',
+            shadowColor: colors.shadow,
           },
+          isDark && styles.cardDark,
         ]}
       >
         <AnimatedPressable
@@ -88,7 +89,7 @@ export default function InAppNotificationBanner({
           accessibilityLabel={`New message from ${title}: ${body}`}
           accessibilityHint="Open conversation"
         >
-          <AppleAvatar name={title} size={38} />
+          <AppleAvatar name={title} size={40} />
           <View style={styles.textContainer}>
             <View style={styles.headerRow}>
               <Text
@@ -120,7 +121,7 @@ export default function InAppNotificationBanner({
           <Ionicons
             name="close"
             size={18}
-            color={isDark ? '#8E8E93' : '#AEAEB2'}
+            color={colors.secondaryText}
           />
         </AnimatedPressable>
       </View>
@@ -142,20 +143,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
     ...Platform.select({
       ios: {
         shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.18,
+        shadowOpacity: 0.08,
         shadowRadius: 16,
       },
       android: {
-        elevation: 10,
+        elevation: 4,
       },
       default: {
-        boxShadow: '0 6px 16px rgba(0, 0, 0, 0.12)',
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.06)',
       },
+    }),
+  },
+  cardDark: {
+    ...Platform.select({
+      ios: { shadowOpacity: 0 },
+      android: { elevation: 0 },
+      default: { boxShadow: 'none' },
     }),
   },
   textContainer: {
@@ -176,18 +184,18 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontWeight: '600',
     flex: 1,
-    marginRight: 6,
+    marginRight: 8,
   },
   timeLabel: {
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '400',
+    fontVariant: ['tabular-nums'],
   },
   body: {
     fontSize: 13,
-    lineHeight: 17,
+    lineHeight: 18,
   },
   closeButton: {
     padding: 4,

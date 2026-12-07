@@ -3,7 +3,6 @@ import {
   View,
   Text,
   FlatList,
-  TouchableOpacity,
   TextInput,
   StyleSheet,
   ActivityIndicator,
@@ -189,9 +188,6 @@ export default function ChatListScreen({ navigation }) {
       <Animated.View entering={motion.fade} style={styles.container}>
         {/* Top iOS Navigation Bar */}
         <View style={styles.topNav}>
-          <TouchableOpacity style={styles.editBtn}>
-            <Text style={styles.navActionText}>Edit</Text>
-          </TouchableOpacity>
           <AnimatedPressable
             style={styles.composeBtn}
             onPress={() => navigation.navigate('NewChat')}
@@ -220,7 +216,7 @@ export default function ChatListScreen({ navigation }) {
               returnKeyType="search"
               accessibilityLabel="Search conversations"
             />
-            {searchQuery.length > 0 ? (
+            {searchQuery.length > 0 && (
               <AnimatedPressable
                 onPress={() => setSearchQuery('')}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -229,8 +225,6 @@ export default function ChatListScreen({ navigation }) {
               >
                 <Ionicons name="close-circle" size={18} color={colors.secondaryText} />
               </AnimatedPressable>
-            ) : (
-              <Ionicons name="mic" size={17} color={colors.secondaryText} style={styles.micIcon} />
             )}
           </View>
         </View>
@@ -257,7 +251,7 @@ export default function ChatListScreen({ navigation }) {
             </View>
             <Text style={styles.emptyTitle}>{searchQuery.trim() ? 'No results' : 'No messages'}</Text>
             <Text style={styles.emptySubtitle}>
-              {searchQuery.trim() ? 'Try a different name.' : 'Start a conversation to begin messaging.'}
+              {searchQuery.trim() ? 'Try a different name' : 'Start a conversation to begin messaging'}
             </Text>
             <AnimatedPressable
               style={styles.newChatAppleBtn}
@@ -300,20 +294,11 @@ const createStyles = (colors) => StyleSheet.create({
   },
   topNav: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: Platform.OS === 'android' ? 12 : 4,
     paddingBottom: 4,
-  },
-  navActionText: {
-    fontSize: 17,
-    color: colors.primary,
-    letterSpacing: -0.4,
-  },
-  editBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 2,
   },
   composeBtn: {
     padding: 4,
@@ -324,14 +309,14 @@ const createStyles = (colors) => StyleSheet.create({
     paddingBottom: 8,
   },
   largeTitle: {
-    fontSize: 34,
-    fontWeight: '700',
+    fontSize: 32,
+    fontWeight: '600',
     color: colors.text,
-    letterSpacing: -0.6,
+    letterSpacing: -0.4,
   },
   searchSection: {
     paddingHorizontal: 16,
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
   searchBar: {
     flexDirection: 'row',
@@ -342,17 +327,13 @@ const createStyles = (colors) => StyleSheet.create({
     height: 36,
   },
   searchIcon: {
-    marginRight: 6,
+    marginRight: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 16,
     color: colors.text,
-    letterSpacing: -0.3,
     paddingVertical: 0,
-  },
-  micIcon: {
-    marginLeft: 6,
   },
   listContent: {
     paddingBottom: 24,
@@ -375,13 +356,12 @@ const createStyles = (colors) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   chatTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: colors.text,
-    letterSpacing: -0.2,
     flex: 1,
     marginRight: 8,
   },
@@ -392,7 +372,7 @@ const createStyles = (colors) => StyleSheet.create({
   chatTime: {
     fontSize: 14,
     color: colors.secondaryText,
-    letterSpacing: -0.2,
+    fontVariant: ['tabular-nums'],
   },
   chevron: {
     marginLeft: 4,
@@ -400,9 +380,7 @@ const createStyles = (colors) => StyleSheet.create({
   chatSubtitle: {
     fontSize: 14,
     color: colors.secondaryText,
-    lineHeight: 18,
-    letterSpacing: -0.2,
-    marginTop: 1,
+    lineHeight: 20,
     marginRight: 8,
   },
   separator: {
@@ -420,7 +398,7 @@ const createStyles = (colors) => StyleSheet.create({
     paddingHorizontal: 32,
   },
   loadingText: {
-    marginTop: 10,
+    marginTop: 12,
     fontSize: 15,
     color: colors.secondaryText,
   },
@@ -434,15 +412,15 @@ const createStyles = (colors) => StyleSheet.create({
     fontSize: 14,
     color: colors.secondaryText,
     textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 19,
+    marginTop: 8,
+    lineHeight: 20,
   },
   retryBtn: {
-    marginTop: 18,
+    marginTop: 16,
     paddingVertical: 8,
     paddingHorizontal: 20,
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 16,
+    borderRadius: 12,
   },
   retryBtnText: {
     color: colors.primary,
@@ -460,22 +438,22 @@ const createStyles = (colors) => StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 20,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.text,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 15,
     color: colors.secondaryText,
     textAlign: 'center',
     lineHeight: 20,
-    marginBottom: 20,
+    marginBottom: 24,
   },
   newChatAppleBtn: {
     backgroundColor: colors.outgoingBubble,
     paddingVertical: 12,
     paddingHorizontal: 24,
-    borderRadius: 20,
+    borderRadius: 12,
   },
   newChatAppleBtnText: {
     color: colors.onPrimary,
