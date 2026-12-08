@@ -69,7 +69,7 @@ export default function AuthScreen() {
             <Text style={styles.subtitle}>
               {isSignUp
                 ? 'Choose a username and password'
-                : 'Sign in to your conversations'}
+                : 'Your chats missed you. Sign in to catch up.'}
             </Text>
           </Animated.View>
 

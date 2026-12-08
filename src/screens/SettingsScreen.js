@@ -106,7 +106,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* About Section */}
-        <Text style={styles.sectionHeader}>About</Text>
+        <Text style={styles.sectionHeader}>About this little chatterbox</Text>
         <View style={styles.groupedCard}>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Version</Text>
