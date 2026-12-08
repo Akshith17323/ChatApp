@@ -1,5 +1,14 @@
 # Architecture & Design Decisions
 
+### 2026-12-08: Dev Graphite Visual Direction (Single Theme First)
+- **Options Considered:**
+  - Option A: Replace the default iOS-clone palette with a cohesive Dev Graphite theme (Light + Dark)
+  - Option B: Build a runtime Theme Presets system (`Dev Graphite` + `Classic`) in `ThemeContext` and `SettingsScreen`
+- **Decision:** Option A. Apply the Dev Graphite palette, monospace metadata layer, 4px spacing grid, and single easing curve across the React Native screens first; defer Theme Presets to `docs/upcoming-features.md`.
+- **Why:** Establishes a distinct, lightweight identity without iMessage imitation or extra state/UI complexity before the core design is validated.
+- **My reasoning:** "to add a uniqueness and i messsages is being cpoied and feel like more gpu consuming beacuse of galssmorphism"
+- **What would make us revisit:** If users request switching back to the classic iOS palette or multiple curated themes in Settings.
+
 ### 2026-12-05: Keyboard Handling in the Chat Composer
 - **Options Considered:**
   - Option A: `KeyboardAvoidingView` with `behavior="padding"` on both platforms

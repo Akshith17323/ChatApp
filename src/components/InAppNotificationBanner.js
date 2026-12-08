@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Animated,
+  Easing,
   StyleSheet,
   Text,
   View,
@@ -9,7 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../context/ThemeContext';
-import { motion } from '../theme/motion';
+import { monoFont } from '../theme/typography';
 import AppleAvatar from './AppleAvatar';
 import AnimatedPressable from './AnimatedPressable';
 
@@ -37,11 +38,20 @@ export default function InAppNotificationBanner({
     }
 
     const config = { useNativeDriver: Platform.OS !== 'web', isInteraction: false };
+    const curve = Easing.bezier(0.22, 1, 0.36, 1);
     const animation = Animated.parallel([
-      isVisible
-        ? Animated.spring(translateY, { ...motion.spring, ...config, toValue: 0 })
-        : Animated.timing(translateY, { ...config, toValue: -160, duration: 180 }),
-      Animated.timing(opacity, { ...config, toValue: isVisible ? 1 : 0, duration: 140 }),
+      Animated.timing(translateY, {
+        ...config,
+        toValue: isVisible ? 0 : -160,
+        duration: isVisible ? 220 : 180,
+        easing: curve,
+      }),
+      Animated.timing(opacity, {
+        ...config,
+        toValue: isVisible ? 1 : 0,
+        duration: 160,
+        easing: curve,
+      }),
     ]);
     animation.start(({ finished }) => {
       if (finished && !isVisible) setActiveNotification(null);
@@ -59,7 +69,7 @@ export default function InAppNotificationBanner({
       style={[
         styles.container,
         {
-          paddingTop: Math.max(insets.top, 12) + 6,
+          paddingTop: Math.max(insets.top, 12) + 4,
           transform: [{ translateY }],
           opacity,
         },
@@ -180,15 +190,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   title: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     flex: 1,
     marginRight: 8,
   },
   timeLabel: {
+    fontFamily: monoFont,
     fontSize: 12,
     fontWeight: '400',
     fontVariant: ['tabular-nums'],

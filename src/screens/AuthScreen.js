@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { motion } from '../theme/motion';
+import { monoFont } from '../theme/typography';
 
 export default function AuthScreen() {
   const { colors } = useAppTheme();
@@ -62,14 +63,15 @@ export default function AuthScreen() {
         >
           {/* Header */}
           <Animated.View entering={motion.enter} style={styles.headerContainer}>
-            <View style={styles.appIconCircle}>
-              <Ionicons name="chatbubble-ellipses" size={48} color={colors.onPrimary} />
+            <View style={styles.appMark}>
+              <Ionicons name="terminal-outline" size={20} color={colors.text} />
+              <View style={styles.appMarkDot} />
             </View>
-            <Text style={styles.title}>{isSignUp ? 'Create Account' : 'Messages'}</Text>
+            <Text style={styles.title}>{isSignUp ? 'Create account' : 'Sign in'}</Text>
             <Text style={styles.subtitle}>
               {isSignUp
                 ? 'Choose a username and password'
-                : 'Your chats missed you. Sign in to catch up.'}
+                : 'Enter your credentials to connect'}
             </Text>
           </Animated.View>
 
@@ -83,7 +85,7 @@ export default function AuthScreen() {
               }}
             >
               <Text style={[styles.segmentText, !isSignUp && styles.segmentTextActive]}>
-                Sign In
+                Sign in
               </Text>
             </AnimatedPressable>
 
@@ -95,7 +97,7 @@ export default function AuthScreen() {
               }}
             >
               <Text style={[styles.segmentText, isSignUp && styles.segmentTextActive]}>
-                Sign Up
+                Sign up
               </Text>
             </AnimatedPressable>
           </View>
@@ -156,7 +158,7 @@ export default function AuthScreen() {
               <ActivityIndicator color={colors.onPrimary} size="small" />
             ) : (
               <Text style={styles.continueButtonText}>
-                {isSignUp ? 'Create Account' : 'Sign In'}
+                {isSignUp ? 'Create account' : 'Sign in'}
               </Text>
             )}
           </AnimatedPressable>
@@ -195,28 +197,43 @@ const createStyles = (colors) =>
       paddingBottom: 24,
       justifyContent: 'center',
       flexGrow: 1,
+      width: '100%',
+      maxWidth: 440,
+      alignSelf: 'center',
     },
     headerContainer: {
       alignItems: 'center',
       marginBottom: 24,
     },
-    appIconCircle: {
-      width: 80,
-      height: 80,
-      borderRadius: 20,
-      backgroundColor: colors.appIcon,
+    appMark: {
+      width: 48,
+      height: 48,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
       justifyContent: 'center',
       alignItems: 'center',
       marginBottom: 16,
+      position: 'relative',
+    },
+    appMarkDot: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.appIcon,
     },
     title: {
       fontSize: 28,
-      fontWeight: '600',
+      fontWeight: '500',
       color: colors.text,
       letterSpacing: -0.4,
     },
     subtitle: {
-      fontSize: 15,
+      fontSize: 14,
       color: colors.secondaryText,
       textAlign: 'center',
       marginTop: 8,
@@ -243,12 +260,12 @@ const createStyles = (colors) =>
     },
     segmentText: {
       fontSize: 14,
-      fontWeight: '500',
+      fontWeight: '400',
       color: colors.secondaryText,
     },
     segmentTextActive: {
       color: colors.text,
-      fontWeight: '600',
+      fontWeight: '500',
     },
     groupedCard: {
       backgroundColor: colors.surface,
@@ -264,19 +281,20 @@ const createStyles = (colors) =>
       paddingVertical: 12,
     },
     rowLabel: {
-      width: 90,
-      fontSize: 16,
-      color: colors.text,
-      fontWeight: '500',
+      width: 96,
+      fontFamily: monoFont,
+      fontSize: 13,
+      color: colors.secondaryText,
+      fontWeight: '400',
     },
     rowInput: {
       flex: 1,
-      fontSize: 16,
+      fontSize: 15,
       color: colors.text,
     },
     rowDivider: {
       height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border,
+      backgroundColor: colors.separator,
     },
     errorBox: {
       flexDirection: 'row',
@@ -296,8 +314,8 @@ const createStyles = (colors) =>
     },
     continueButton: {
       backgroundColor: colors.outgoingBubble,
-      height: 48,
-      borderRadius: 12,
+      height: 44,
+      borderRadius: 10,
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -306,8 +324,8 @@ const createStyles = (colors) =>
     },
     continueButtonText: {
       color: colors.onPrimary,
-      fontSize: 16,
-      fontWeight: '600',
+      fontSize: 15,
+      fontWeight: '500',
     },
     switchModeButton: {
       alignItems: 'center',

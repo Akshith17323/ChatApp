@@ -11,14 +11,14 @@ import SettingsScreen from '../screens/SettingsScreen';
 const Tab = createBottomTabNavigator();
 
 export default function TabNavigator() {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 8);
   const tabBarStyle = {
     backgroundColor: colors.surface,
     borderTopColor: colors.separator,
     borderTopWidth: StyleSheet.hairlineWidth,
-    elevation: isDark ? 0 : 2,
+    elevation: 0,
     height: 52 + bottomInset,
     paddingBottom: bottomInset,
     paddingTop: 8,
@@ -28,20 +28,20 @@ export default function TabNavigator() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.secondaryText,
+        tabBarInactiveTintColor: colors.mutedText,
         tabBarStyle,
         tabBarLabelStyle: {
           fontSize: 12,
           fontWeight: '500',
         },
-        tabBarIcon: ({ color, size, focused }) => {
+        tabBarIcon: ({ color, focused }) => {
           let iconName = 'chatbubble-ellipses';
           if (route.name === 'ChatTab') {
             iconName = focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline';
           } else if (route.name === 'SettingsTab') {
             iconName = focused ? 'settings' : 'settings-outline';
           }
-          return <Ionicons name={iconName} size={size || 23} color={color} />;
+          return <Ionicons name={iconName} size={18} color={color} />;
         },
       })}
     >

@@ -3,16 +3,14 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../context/ThemeContext';
 
-// Apple Messages contact avatar colors
+// Muted technical avatar palette aligned with Dev Graphite
 const AVATAR_COLORS = [
-  '#007AFF', // Blue
-  '#34C759', // Green
-  '#5856D6', // Indigo
-  '#AF52DE', // Purple
-  '#FF2D55', // Pink
-  '#FF9500', // Orange
-  '#5AC8FA', // Teal
-  '#8E8E93', // Gray
+  '#2D4A6D', // Slate Blue
+  '#2E5A44', // Forest
+  '#4A4463', // Muted Indigo
+  '#63473D', // Umber
+  '#2E5B66', // Deep Teal
+  '#4B525C', // Graphite Slate
 ];
 
 function getColorForString(str = '') {
@@ -64,12 +62,12 @@ export default function AppleAvatar({
               width: subSize,
               height: subSize,
               borderRadius: subSize / 2,
-              backgroundColor: '#5856D6',
+              backgroundColor: colors.surfaceMuted,
               borderColor: colors.background,
             },
           ]}
         >
-          <Ionicons name="people" size={subFontSize + 2} color={colors.onPrimary} />
+          <Ionicons name="people-outline" size={subFontSize + 2} color={colors.secondaryText} />
         </View>
         {/* Front circle */}
         <View
@@ -80,7 +78,7 @@ export default function AppleAvatar({
               width: subSize,
               height: subSize,
               borderRadius: subSize / 2,
-              backgroundColor: '#007AFF',
+              backgroundColor: colors.outgoingBubble,
               borderColor: colors.background,
             },
           ]}
