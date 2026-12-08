@@ -11,13 +11,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import { useUsers, useCreateConversation } from '../api/hooks';
 import AppleAvatar from '../components/AppleAvatar';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { motion } from '../theme/motion';
+import { monoFont } from '../theme/typography';
 
 function showScreenAlert(title, message) {
   if (Platform.OS === 'web') {
@@ -47,7 +48,11 @@ export default function NewChatScreen({ navigation }) {
 
   useEffect(() => {
     const target = mode === 'GROUP' ? 1 : 0;
-    segmentPosition.set(reduceMotion ? target : withSpring(target, motion.spring));
+    segmentPosition.set(
+      reduceMotion
+        ? target
+        : withTiming(target, { duration: 180, easing: Easing.bezier(0.22, 1, 0.36, 1) })
+    );
   }, [mode, reduceMotion, segmentPosition]);
 
   // Exclude current user from the selectable list
@@ -184,11 +189,11 @@ export default function NewChatScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <Animated.View entering={motion.fade} style={styles.container}>
-        {/* Apple Segmented Control */}
+        {/* Segmented Control */}
         <View style={styles.segmentContainer}>
           <View
             style={styles.segmentedControl}
-            onLayout={(event) => setSegmentWidth(Math.max(0, (event.nativeEvent.layout.width - 4) / 2))}
+            onLayout={(event) => setSegmentWidth(Math.max(0, (event.nativeEvent.layout.width - 8) / 2))}
             accessibilityRole="radiogroup"
           >
             <Animated.View pointerEvents="none" style={[styles.segmentIndicator, segmentStyle]} />
@@ -348,6 +353,9 @@ const createStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
   },
   segmentContainer: {
     paddingHorizontal: 16,
@@ -357,9 +365,9 @@ const createStyles = (colors) => StyleSheet.create({
   segmentedControl: {
     flexDirection: 'row',
     backgroundColor: colors.input,
-    borderRadius: 8,
-    padding: 2,
-    height: 32,
+    borderRadius: 10,
+    padding: 4,
+    height: 36,
   },
   segmentTab: {
     flex: 1,
@@ -369,9 +377,9 @@ const createStyles = (colors) => StyleSheet.create({
   },
   segmentIndicator: {
     position: 'absolute',
-    left: 2,
-    top: 2,
-    bottom: 2,
+    left: 4,
+    top: 4,
+    bottom: 4,
     borderRadius: 6,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
@@ -379,11 +387,11 @@ const createStyles = (colors) => StyleSheet.create({
   },
   segmentText: {
     fontSize: 13,
-    fontWeight: '500',
-    color: colors.text,
+    fontWeight: '400',
+    color: colors.secondaryText,
   },
   segmentTextActive: {
-    fontWeight: '600',
+    fontWeight: '500',
     color: colors.text,
   },
   groupHeaderBar: {
@@ -392,7 +400,7 @@ const createStyles = (colors) => StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.separator,
     gap: 8,
   },
   groupNameInput: {
@@ -416,7 +424,7 @@ const createStyles = (colors) => StyleSheet.create({
   },
   createGroupAppleBtnText: {
     color: colors.onPrimary,
-    fontWeight: '600',
+    fontWeight: '500',
     fontSize: 13,
   },
   toBarContainer: {
@@ -425,13 +433,14 @@ const createStyles = (colors) => StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.separator,
     flexWrap: 'wrap',
     gap: 8,
   },
   toLabel: {
-    fontSize: 16,
-    color: colors.secondaryText,
+    fontFamily: monoFont,
+    fontSize: 13,
+    color: colors.mutedText,
     marginRight: 4,
   },
   chipsRow: {
@@ -445,17 +454,18 @@ const createStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 8,
     gap: 4,
   },
   contactChipText: {
-    fontSize: 13,
+    fontFamily: monoFont,
+    fontSize: 12,
     color: colors.primary,
     fontWeight: '500',
   },
   toTextInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
     minWidth: 100,
     paddingVertical: 0,
@@ -480,14 +490,14 @@ const createStyles = (colors) => StyleSheet.create({
     paddingBottom: 12,
   },
   userName: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '500',
     color: colors.text,
   },
   userBio: {
     fontSize: 13,
     color: colors.secondaryText,
-    marginTop: 2,
+    marginTop: 4,
   },
   separator: {
     position: 'absolute',
