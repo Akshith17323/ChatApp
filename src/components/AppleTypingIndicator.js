@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Animated, Text, AppState, Platform } from 'react-native';
 import { useAppTheme } from '../context/ThemeContext';
+import { monoFont } from '../theme/typography';
 import AppleAvatar from './AppleAvatar';
 
 export default function AppleTypingIndicator({ userName, colors: propColors, isDark: propIsDark }) {
@@ -60,8 +61,8 @@ export default function AppleTypingIndicator({ userName, colors: propColors, isD
     };
   }, [dot1, dot2, dot3, reduceMotion, isActive]);
 
-  const dotColor = isDark ? '#AEAEB2' : '#8E8E93';
-  const bubbleBg = isDark ? '#2C2C2E' : '#E9E9EB';
+  const dotColor = colors.mutedText || colors.secondaryText;
+  const bubbleBg = colors.incomingBubble || (isDark ? '#232325' : '#EFEFF1');
 
   return (
     <View
@@ -92,8 +93,8 @@ export default function AppleTypingIndicator({ userName, colors: propColors, isD
             ]}
           />
         </View>
-        <Text style={[styles.label, { color: colors.secondaryText }]}>
-          {userName || 'Someone'} is typing…
+        <Text style={[styles.label, { color: colors.mutedText || colors.secondaryText }]}>
+          {userName || 'Someone'} is typing
         </Text>
       </View>
     </View>
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     paddingHorizontal: 16,
-    paddingVertical: 6,
+    paddingVertical: 8,
     marginBottom: 4,
   },
   contentColumn: {
@@ -117,8 +118,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 18,
+    paddingVertical: 8,
+    borderRadius: 12,
     borderBottomLeftRadius: 4,
     gap: 4,
   },
@@ -128,9 +129,10 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   label: {
-    fontSize: 10,
-    fontWeight: '500',
-    marginTop: 3,
+    fontFamily: monoFont,
+    fontSize: 11,
+    fontWeight: '400',
+    marginTop: 4,
     marginLeft: 4,
   },
 });

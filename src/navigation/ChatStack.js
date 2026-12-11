@@ -19,6 +19,12 @@ export default function ChatStack() {
         headerTintColor: colors.primary,
         headerBackTitle: 'Messages',
         headerTitleAlign: 'center',
+        headerShadowVisible: false,
+        headerTitleStyle: {
+          fontWeight: '500',
+          fontSize: 16,
+          color: colors.text,
+        },
         headerStyle: {
           backgroundColor: colors.surface,
         },

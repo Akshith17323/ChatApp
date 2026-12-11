@@ -13,6 +13,7 @@ import {
   Image,
   Alert,
   Modal,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -32,6 +33,7 @@ import { fileApi } from '../api/fileApi';
 import { mergeChatMessages } from '../utils/messageOutbox';
 import { getMessageKey, updateMessageMotion } from '../utils/messageMotion';
 import { motion } from '../theme/motion';
+import { monoFont } from '../theme/typography';
 import AppleAvatar from '../components/AppleAvatar';
 import AppleTypingIndicator from '../components/AppleTypingIndicator';
 import AnimatedPressable from '../components/AnimatedPressable';
@@ -414,12 +416,6 @@ export default function ChatRoomScreen({ route, navigation }) {
             <Text style={styles.headerNameText} numberOfLines={1}>
               {title || 'Chat'}
             </Text>
-            <Ionicons
-              name="chevron-forward"
-              size={10}
-              color={colors.secondaryText}
-              style={styles.headerChevron}
-            />
           </View>
         </View>
       ),
@@ -429,19 +425,8 @@ export default function ChatRoomScreen({ route, navigation }) {
         backgroundColor: colors.surface,
       },
       headerShadowVisible: true,
-      headerRight: () => (
-        <AnimatedPressable
-          onPress={() => refetch()}
-          style={styles.headerRefreshBtn}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh messages"
-        >
-          <Ionicons name="refresh-outline" size={24} color={colors.primary} />
-        </AnimatedPressable>
-      ),
     });
-  }, [navigation, title, type, memberCount, refetch, colors, styles]);
+  }, [navigation, title, type, memberCount, colors, styles]);
 
   const handleSend = () => {
     const content = inputRef.current.trim();
@@ -661,7 +646,12 @@ export default function ChatRoomScreen({ route, navigation }) {
             isMine ? styles.myBubbleRow : styles.otherBubbleRow,
           ]}
         >
-          <View
+          <Pressable
+            onLongPress={
+              isMine && !isPending && !isFailed && !!item.id
+                ? () => handleDeleteMessage(item)
+                : undefined
+            }
             style={[
               styles.bubble,
               isMine ? styles.myBubble : styles.otherBubble,
@@ -723,6 +713,7 @@ export default function ChatRoomScreen({ route, navigation }) {
 
             {hasText && (
               <Text
+                selectable
                 style={[
                   styles.bubbleText,
                   isMine ? styles.myBubbleText : styles.otherBubbleText,
@@ -752,23 +743,8 @@ export default function ChatRoomScreen({ route, navigation }) {
                   style={styles.checkIcon}
                 />
               )}
-              {isMine && !isPending && !isFailed && !!item.id && (
-                <AnimatedPressable
-                  onPress={() => handleDeleteMessage(item)}
-                  style={styles.deleteIconBtn}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Delete message"
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={11}
-                    color={colors.onPrimaryMuted}
-                  />
-                </AnimatedPressable>
-              )}
             </View>
-          </View>
+          </Pressable>
         </View>
 
         {isPending && (
@@ -849,7 +825,10 @@ export default function ChatRoomScreen({ route, navigation }) {
             data={messages}
             keyExtractor={(item) => getMessageKey(item, localMessageKeys)}
             renderItem={renderMessageItem}
-            contentContainerStyle={styles.messagesList}
+            contentContainerStyle={[
+              styles.messagesList,
+              messages.length === 0 && styles.messagesListEmpty,
+            ]}
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
             keyboardShouldPersistTaps="handled"
             initialNumToRender={20}
@@ -876,9 +855,6 @@ export default function ChatRoomScreen({ route, navigation }) {
                     )}
                   </View>
                 ) : null}
-                <View style={styles.dateStampContainer}>
-                  <Text style={styles.dateStampText}>Messages</Text>
-                </View>
                 {error && (
                   <Animated.View entering={motion.fade} style={styles.refreshErrorBanner}>
                     <Text style={styles.refreshErrorText}>
@@ -908,8 +884,8 @@ export default function ChatRoomScreen({ route, navigation }) {
                 <Text style={styles.emptyChatTitle}>{title || 'Conversation'}</Text>
                 <Text style={styles.emptyChatSubtitle}>
                   {type === 'GROUP'
-                    ? `Group conversation with ${memberCount || 'several'} members.`
-                    : 'Direct conversation. Say hello.'}
+                    ? `Group conversation with ${memberCount || 'several'} members`
+                    : 'Direct conversation — say hello'}
                 </Text>
               </View>
             )}
@@ -1101,53 +1077,44 @@ const createStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
   },
   headerTitleContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 1,
+    paddingVertical: 0,
   },
   headerNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
+    marginTop: 4,
   },
   headerNameText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     color: colors.text,
     maxWidth: 160,
-  },
-  headerChevron: {
-    marginLeft: 2,
-  },
-  headerRefreshBtn: {
-    padding: 6,
-    marginRight: 4,
-  },
-  dateStampContainer: {
-    alignItems: 'center',
-    marginVertical: 12,
-  },
-  dateStampText: {
-    fontSize: 12,
-    fontWeight: '500',
-    fontVariant: ['tabular-nums'],
-    color: colors.secondaryText,
   },
   messagesList: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 16,
   },
+  messagesListEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   messageWrapper: {
     marginBottom: 8,
   },
   groupSenderLabel: {
+    fontFamily: monoFont,
     fontSize: 11,
-    color: colors.secondaryText,
-    marginBottom: 2,
-    marginLeft: 8,
+    color: colors.mutedText,
+    marginBottom: 4,
+    marginLeft: 4,
   },
   bubbleRow: {
     flexDirection: 'row',
@@ -1162,7 +1129,7 @@ const createStyles = (colors) => StyleSheet.create({
     maxWidth: '74%',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: 12,
   },
   myBubble: {
     backgroundColor: colors.outgoingBubble,
@@ -1173,8 +1140,8 @@ const createStyles = (colors) => StyleSheet.create({
     borderBottomLeftRadius: 4,
   },
   bubbleText: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 15,
+    lineHeight: 21,
   },
   myBubbleText: {
     color: colors.onPrimary,
@@ -1184,9 +1151,10 @@ const createStyles = (colors) => StyleSheet.create({
   },
   appleStatusText: {
     alignSelf: 'flex-end',
+    fontFamily: monoFont,
     fontSize: 11,
-    color: colors.secondaryText,
-    marginTop: 2,
+    color: colors.mutedText,
+    marginTop: 4,
     marginRight: 4,
   },
   centerContainer: {
@@ -1196,15 +1164,15 @@ const createStyles = (colors) => StyleSheet.create({
     padding: 32,
   },
   loadingText: {
-    marginTop: 10,
+    marginTop: 12,
     fontSize: 14,
     color: colors.secondaryText,
   },
   errorTitle: {
     fontSize: 17,
-    fontWeight: '600',
+    fontWeight: '500',
     color: colors.text,
-    marginTop: 10,
+    marginTop: 12,
   },
   errorMessage: {
     fontSize: 13,
@@ -1217,11 +1185,13 @@ const createStyles = (colors) => StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 12,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
   },
   retryBtnText: {
-    color: colors.primary,
-    fontWeight: '600',
+    color: colors.text,
+    fontWeight: '500',
     fontSize: 14,
   },
   inputContainer: {
@@ -1231,17 +1201,19 @@ const createStyles = (colors) => StyleSheet.create({
     paddingTop: 8,
     backgroundColor: colors.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    borderTopColor: colors.separator,
     gap: 8,
   },
   plusButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 8,
     backgroundColor: colors.surfaceMuted,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 2,
+    marginBottom: 0,
   },
   textInputPill: {
     flex: 1,
@@ -1249,31 +1221,31 @@ const createStyles = (colors) => StyleSheet.create({
     alignItems: 'flex-end',
     minHeight: 36,
     maxHeight: 120,
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.input,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
     paddingLeft: 12,
     paddingRight: 4,
     paddingVertical: 4,
   },
   textInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
-    paddingTop: Platform.OS === 'android' ? 4 : 5,
-    paddingBottom: Platform.OS === 'android' ? 4 : 5,
+    paddingTop: 4,
+    paddingBottom: 4,
     textAlignVertical: 'center',
   },
   sendButton: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 6,
     backgroundColor: colors.outgoingBubble,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 6,
-    marginBottom: 1,
+    marginLeft: 8,
+    marginBottom: 0,
   },
   sendButtonDisabled: {
     opacity: 0.6,
@@ -1301,6 +1273,7 @@ const createStyles = (colors) => StyleSheet.create({
     gap: 4,
   },
   bubbleTimeText: {
+    fontFamily: monoFont,
     fontSize: 11,
     fontWeight: '400',
     fontVariant: ['tabular-nums'],
@@ -1309,10 +1282,10 @@ const createStyles = (colors) => StyleSheet.create({
     color: colors.onPrimaryMuted,
   },
   otherBubbleTimeText: {
-    color: colors.secondaryText,
+    color: colors.mutedText,
   },
   checkIcon: {
-    marginLeft: 1,
+    marginLeft: 0,
   },
   emptyChatContainer: {
     alignItems: 'center',
@@ -1321,8 +1294,8 @@ const createStyles = (colors) => StyleSheet.create({
     paddingHorizontal: 24,
   },
   emptyChatTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '500',
     color: colors.text,
     marginTop: 12,
   },
@@ -1353,8 +1326,9 @@ const createStyles = (colors) => StyleSheet.create({
     marginBottom: 4,
   },
   localStatusText: {
-    color: colors.secondaryText,
-    fontSize: 12,
+    fontFamily: monoFont,
+    color: colors.mutedText,
+    fontSize: 11,
   },
   failedMessageInfo: {
     alignSelf: 'flex-end',
@@ -1364,7 +1338,7 @@ const createStyles = (colors) => StyleSheet.create({
   },
   failedMessageTitle: {
     color: colors.danger,
-    fontWeight: '600',
+    fontWeight: '500',
     fontSize: 12,
     textAlign: 'right',
   },
@@ -1428,12 +1402,12 @@ const createStyles = (colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 4,
-    paddingHorizontal: 2,
+    paddingHorizontal: 4,
     gap: 8,
     maxWidth: 240,
   },
   fileIcon: {
-    marginRight: 2,
+    marginRight: 0,
   },
   fileDetails: {
     flex: 1,
@@ -1443,9 +1417,10 @@ const createStyles = (colors) => StyleSheet.create({
     fontWeight: '500',
   },
   fileSizeText: {
+    fontFamily: monoFont,
     fontSize: 11,
     fontVariant: ['tabular-nums'],
-    marginTop: 2,
+    marginTop: 4,
   },
   fileSizeMine: {
     color: colors.onPrimaryMuted,
@@ -1467,10 +1442,6 @@ const createStyles = (colors) => StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     color: colors.primary,
-  },
-  deleteIconBtn: {
-    marginLeft: 8,
-    padding: 2,
   },
   typingIndicatorRow: {
     paddingHorizontal: 16,

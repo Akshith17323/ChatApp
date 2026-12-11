@@ -12,6 +12,7 @@ import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import AppleAvatar from '../components/AppleAvatar';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { motion } from '../theme/motion';
+import { monoFont } from '../theme/typography';
 
 const APPEARANCE_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -35,16 +36,16 @@ export default function SettingsScreen() {
       >
         <Text style={styles.largeTitle}>Settings</Text>
 
-        {/* Apple ID Style Profile Card */}
+        {/* Profile Card */}
         <View style={styles.groupedCard}>
           <View style={styles.profileRow}>
-            <AppleAvatar name={user?.name || username || 'User'} size={56} />
+            <AppleAvatar name={user?.name || username || 'User'} size={48} isOnline={!!user?.id} />
             <View style={styles.profileTextCol}>
               <Text style={styles.profileName}>
-                {user?.name || username || 'Not Signed In'}
+                {user?.name || username || 'Not signed in'}
               </Text>
               <Text style={styles.profileSubtext}>
-                {user?.id ? `ID: ${user.id}` : 'Local Profile'}
+                {user?.id ? 'Connected' : 'Local profile'}
               </Text>
               {user?.bio ? (
                 <Text style={styles.profileBio} numberOfLines={1}>
@@ -69,11 +70,11 @@ export default function SettingsScreen() {
                 activeOpacity={0.6}
                 pressScale={0.99}
               >
-                <Ionicons name={option.icon} size={21} color={colors.primary} />
+                <Ionicons name={option.icon} size={18} color={colors.secondaryText} />
                 <Text style={styles.appearanceLabel}>{option.label}</Text>
                 {themeMode === option.value && (
                   <Animated.View entering={motion.pop}>
-                    <Ionicons name="checkmark" size={21} color={colors.primary} />
+                    <Ionicons name="checkmark" size={18} color={colors.primary} />
                   </Animated.View>
                 )}
               </AnimatedPressable>
@@ -109,24 +110,10 @@ export default function SettingsScreen() {
         <Text style={styles.sectionHeader}>About</Text>
         <View style={styles.groupedCard}>
           <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Client</Text>
-            <Text style={styles.infoValue}>Messages theme</Text>
-          </View>
-          <View style={styles.rowDivider} />
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Backend</Text>
-            <Text style={styles.infoValue}>NestJS + Prisma</Text>
-          </View>
-          <View style={styles.rowDivider} />
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>API architecture</Text>
-            <Text style={styles.infoValue}>REST / JWT Bearer Auth</Text>
+            <Text style={styles.infoLabel}>Version</Text>
+            <Text style={styles.infoValue}>1.0.0</Text>
           </View>
         </View>
-
-        <Text style={styles.footerNote}>
-          Secured with JWT access and refresh tokens
-        </Text>
       </Animated.ScrollView>
     </SafeAreaView>
   );
@@ -144,18 +131,22 @@ const createStyles = (colors) => StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 32,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
   },
   largeTitle: {
-    fontSize: 32,
-    fontWeight: '600',
+    fontSize: 28,
+    fontWeight: '500',
     color: colors.text,
     letterSpacing: -0.4,
     marginBottom: 16,
   },
   sectionHeader: {
+    fontFamily: monoFont,
     fontSize: 12,
-    fontWeight: '500',
-    color: colors.secondaryText,
+    fontWeight: '400',
+    color: colors.mutedText,
     marginTop: 24,
     marginBottom: 8,
     marginLeft: 16,
@@ -177,12 +168,13 @@ const createStyles = (colors) => StyleSheet.create({
     flex: 1,
   },
   profileName: {
-    fontSize: 18,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '500',
     color: colors.text,
   },
   profileSubtext: {
-    fontSize: 13,
+    fontFamily: monoFont,
+    fontSize: 12,
     color: colors.secondaryText,
     fontVariant: ['tabular-nums'],
     marginTop: 4,
@@ -197,7 +189,7 @@ const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
   },
   dangerRowText: {
-    fontSize: 16,
+    fontSize: 15,
     color: colors.danger,
     fontWeight: '500',
   },
@@ -207,27 +199,23 @@ const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
+    gap: 16,
   },
   infoLabel: {
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
   },
   infoValue: {
-    fontSize: 15,
+    fontFamily: monoFont,
+    fontSize: 13,
     color: colors.secondaryText,
+    flexShrink: 1,
+    textAlign: 'right',
   },
   rowDivider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
+    backgroundColor: colors.separator,
     marginLeft: 16,
-  },
-  footerNote: {
-    fontSize: 12,
-    color: colors.secondaryText,
-    textAlign: 'center',
-    marginTop: 24,
-    paddingHorizontal: 20,
-    lineHeight: 16,
   },
   appearanceRow: {
     flexDirection: 'row',
@@ -238,13 +226,13 @@ const createStyles = (colors) => StyleSheet.create({
   },
   appearanceLabel: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
   },
   appearanceNote: {
     fontSize: 12,
     lineHeight: 16,
-    color: colors.secondaryText,
+    color: colors.mutedText,
     marginHorizontal: 16,
     marginTop: 8,
   },

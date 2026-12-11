@@ -19,6 +19,7 @@ import { useConversations, useUsers } from '../api/hooks';
 import AppleAvatar from '../components/AppleAvatar';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { motion } from '../theme/motion';
+import { monoFont } from '../theme/typography';
 
 export default function ChatListScreen({ navigation }) {
   const { colors } = useAppTheme();
@@ -82,7 +83,7 @@ export default function ChatListScreen({ navigation }) {
     return item.type === 'DM' ? 'Direct Message' : 'Group Conversation';
   }, [userMap, user?.id]);
 
-  const formatAppleDate = (dateString) => {
+  const formatRowDate = (dateString) => {
     if (!dateString) return '';
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return '';
@@ -126,7 +127,7 @@ export default function ChatListScreen({ navigation }) {
   const renderConversationItem = ({ item }) => {
     const title = getConversationTitle(item);
     const isDm = item.type === 'DM';
-    const dateStr = formatAppleDate(item.lastMessage?.createdAt ?? item.createdAt);
+    const dateStr = formatRowDate(item.lastMessage?.createdAt ?? item.createdAt);
     const preview = item.lastMessage?.preview ?? 'No messages yet';
     const unreadCount = item.unreadCount ?? 0;
     const memberCount = item.participants_ids?.length || 0;
@@ -192,7 +193,7 @@ export default function ChatListScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <Animated.View entering={motion.fade} style={styles.container}>
-        {/* Top iOS Navigation Bar */}
+        {/* Top Navigation Bar */}
         <View style={styles.topNav}>
           <AnimatedPressable
             style={styles.composeBtn}
@@ -200,19 +201,19 @@ export default function ChatListScreen({ navigation }) {
             accessibilityLabel="New message"
             hitSlop={8}
           >
-            <Ionicons name="create-outline" size={24} color={colors.primary} />
+            <Ionicons name="create-outline" size={20} color={colors.primary} />
           </AnimatedPressable>
         </View>
 
-        {/* Large iOS Header Title */}
+        {/* Header Title */}
         <View style={styles.largeTitleContainer}>
           <Text style={styles.largeTitle}>Messages</Text>
         </View>
 
-        {/* Apple Capsule Search Bar */}
+        {/* Search Bar */}
         <View style={styles.searchSection}>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={17} color={colors.secondaryText} style={styles.searchIcon} />
+            <Ionicons name="search" size={16} color={colors.mutedText} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
               value={searchQuery}
@@ -229,7 +230,7 @@ export default function ChatListScreen({ navigation }) {
                 activeOpacity={0.7}
                 accessibilityLabel="Clear search"
               >
-                <Ionicons name="close-circle" size={18} color={colors.secondaryText} />
+                <Ionicons name="close-circle" size={16} color={colors.mutedText} />
               </AnimatedPressable>
             )}
           </View>
@@ -243,7 +244,7 @@ export default function ChatListScreen({ navigation }) {
           </View>
         ) : error ? (
           <View style={styles.centerContainer}>
-            <Ionicons name="alert-circle" size={48} color={colors.danger} />
+            <Ionicons name="alert-circle-outline" size={32} color={colors.danger} />
             <Text style={styles.errorTitle}>Messages unavailable</Text>
             <Text style={styles.errorMessage}>{error.message}</Text>
             <AnimatedPressable style={styles.retryBtn} onPress={() => refetch()}>
@@ -252,18 +253,18 @@ export default function ChatListScreen({ navigation }) {
           </View>
         ) : filteredConversations.length === 0 ? (
           <View style={styles.centerContainer}>
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="chatbubble-ellipses" size={40} color={colors.primary} />
+            <View style={styles.emptyIconTile}>
+              <Ionicons name="terminal-outline" size={20} color={colors.secondaryText} />
             </View>
             <Text style={styles.emptyTitle}>{searchQuery.trim() ? 'No results' : 'No messages'}</Text>
             <Text style={styles.emptySubtitle}>
               {searchQuery.trim() ? 'Try a different name' : 'Start a conversation to begin messaging'}
             </Text>
             <AnimatedPressable
-              style={styles.newChatAppleBtn}
+              style={styles.newChatBtn}
               onPress={() => navigation.navigate('NewChat')}
             >
-              <Text style={styles.newChatAppleBtnText}>New message</Text>
+              <Text style={styles.newChatBtnText}>New message</Text>
             </AnimatedPressable>
           </View>
         ) : (
@@ -297,6 +298,9 @@ const createStyles = (colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
   },
   topNav: {
     flexDirection: 'row',
@@ -312,11 +316,11 @@ const createStyles = (colors) => StyleSheet.create({
   largeTitleContainer: {
     paddingHorizontal: 16,
     paddingTop: 4,
-    paddingBottom: 8,
+    paddingBottom: 12,
   },
   largeTitle: {
-    fontSize: 32,
-    fontWeight: '600',
+    fontSize: 28,
+    fontWeight: '500',
     color: colors.text,
     letterSpacing: -0.4,
   },
@@ -329,6 +333,8 @@ const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.input,
     borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
     paddingHorizontal: 12,
     height: 36,
   },
@@ -337,7 +343,7 @@ const createStyles = (colors) => StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: colors.text,
     paddingVertical: 0,
   },
@@ -365,8 +371,8 @@ const createStyles = (colors) => StyleSheet.create({
     marginBottom: 4,
   },
   chatTitle: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '500',
     color: colors.text,
     flex: 1,
     marginRight: 8,
@@ -376,8 +382,9 @@ const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
   },
   chatTime: {
-    fontSize: 14,
-    color: colors.secondaryText,
+    fontFamily: monoFont,
+    fontSize: 12,
+    color: colors.mutedText,
     fontVariant: ['tabular-nums'],
   },
   chevron: {
@@ -397,9 +404,10 @@ const createStyles = (colors) => StyleSheet.create({
     textAlign: 'center',
   },
   chatSubtitle: {
-    fontSize: 14,
+    fontFamily: monoFont,
+    fontSize: 12,
     color: colors.secondaryText,
-    lineHeight: 20,
+    lineHeight: 16,
     marginRight: 8,
   },
   separator: {
@@ -437,46 +445,50 @@ const createStyles = (colors) => StyleSheet.create({
   retryBtn: {
     marginTop: 16,
     paddingVertical: 8,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 12,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
   },
   retryBtnText: {
-    color: colors.primary,
-    fontWeight: '600',
-    fontSize: 15,
+    color: colors.text,
+    fontWeight: '500',
+    fontSize: 14,
   },
-  emptyIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primarySoft,
+  emptyIconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
   },
   emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '500',
     color: colors.text,
     marginBottom: 8,
   },
   emptySubtitle: {
-    fontSize: 15,
+    fontSize: 14,
     color: colors.secondaryText,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 24,
   },
-  newChatAppleBtn: {
+  newChatBtn: {
     backgroundColor: colors.outgoingBubble,
     paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 12,
+    paddingHorizontal: 20,
+    borderRadius: 10,
   },
-  newChatAppleBtnText: {
+  newChatBtnText: {
     color: colors.onPrimary,
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '500',
   },
 });
