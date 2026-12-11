@@ -3,7 +3,6 @@ const { test } = require('node:test');
 const { AuthService } = require('../dist/auth/auth.service');
 const { AuthGuard } = require('../dist/auth/auth.guard');
 const { signAccessToken, readBearerToken, enforceAuthRateLimit } = require('../dist/auth/auth.util');
-const { ChatGateway } = require('../dist/message/chat.gateway');
 const { isPublicAddress } = require('../dist/common/remote-fetch.util');
 
 const ALICE_ID = '64b8f9e2c4a3b12d4e5f6789';
@@ -187,35 +186,6 @@ test('enforceAuthRateLimit blocks after limit is exceeded for an IP', () => {
     enforceAuthRateLimit(ip, 3, 60_000);
   }
   assert.throws(() => enforceAuthRateLimit(ip, 3, 60_000), hasStatus(429));
-});
-
-test('ChatGateway.handleMessageRead persists read status in database before broadcasting', async () => {
-  let updatedData = null;
-  const emitted = [];
-  const prisma = {
-    message: {
-      findUnique: async () => ({
-        id: 'msg-1',
-        conversationId: 'conv-1',
-        status: { sender1: { delivered: true, read: true }, reader1: { delivered: false, read: false } },
-      }),
-      update: async ({ data }) => {
-        updatedData = data;
-        return data;
-      },
-    },
-  };
-  const gateway = new ChatGateway(prisma);
-  const client = {
-    data: { user: { id: 'reader1', name: 'Reader' } },
-    rooms: new Set(['conv:conv-1']),
-    to: () => ({ emit: (event, payload) => emitted.push({ event, payload }) }),
-  };
-
-  await gateway.handleMessageRead(client, { conversationId: 'conv-1', messageId: 'msg-1' });
-  assert.deepEqual(updatedData.status.reader1, { delivered: true, read: true });
-  assert.equal(emitted.length, 1);
-  assert.equal(emitted[0].event, 'message:read');
 });
 
 test('isPublicAddress rejects private/metadata IPs and allows public IPs', () => {

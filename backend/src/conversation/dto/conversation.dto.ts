@@ -75,3 +75,19 @@ export class ConversationResponseDto {
   })
   participants_ids: string[];
 }
+
+class LastMessagePreviewDto {
+  @ApiProperty()
+  createdAt: Date;
+
+  @ApiProperty({ example: 'Photo' })
+  preview: string;
+}
+
+export class ConversationListItemDto extends ConversationResponseDto {
+  @ApiProperty({ type: LastMessagePreviewDto, nullable: true })
+  lastMessage: LastMessagePreviewDto | null;
+
+  @ApiProperty({ description: 'Exact number of unread incoming messages for the signed-in user.' })
+  unreadCount: number;
+}

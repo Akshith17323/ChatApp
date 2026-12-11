@@ -11,7 +11,6 @@ const SocketContext = createContext({
   leaveConversation: (_conversationId) => {},
   sendTypingStart: (_conversationId) => {},
   sendTypingStop: (_conversationId) => {},
-  sendMarkRead: (_conversationId, _messageId) => {},
 });
 
 export function SocketProvider({ children }) {
@@ -152,13 +151,6 @@ export function SocketProvider({ children }) {
     }
   }, []);
 
-  const sendMarkRead = useCallback((conversationId, messageId) => {
-    const socket = getSocket();
-    if (socket && conversationId && messageId) {
-      socket.emit('message:read', { conversationId, messageId });
-    }
-  }, []);
-
   return (
     <SocketContext.Provider
       value={{
@@ -170,7 +162,6 @@ export function SocketProvider({ children }) {
         leaveConversation,
         sendTypingStart,
         sendTypingStop,
-        sendMarkRead,
       }}
     >
       {children}
