@@ -1,14 +1,14 @@
 import { apiFetch } from './config';
-import { Conversation, CreateConversationPayload } from './types';
+import { Conversation, ConversationListItem, CreateConversationPayload } from './types';
 
 export const conversationApi = {
   /**
    * Fetch all conversations the authenticated user is a participant in,
-   * sorted newest first.
+   * sorted by latest activity, with a preview and personal unread count.
    * GET /conversation
    */
-  async getConversations(): Promise<Conversation[]> {
-    return apiFetch<Conversation[]>('/conversation');
+  async getConversations(): Promise<ConversationListItem[]> {
+    return apiFetch<ConversationListItem[]>('/conversation');
   },
 
   /**

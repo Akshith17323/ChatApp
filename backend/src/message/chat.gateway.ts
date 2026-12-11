@@ -11,6 +11,7 @@ import { Server, Socket } from 'socket.io';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { readBasicCredentials, verifyPassword, matchesLegacyPassword, verifyAccessToken } from '../auth/auth.util';
+import { markMessagesRead } from './message-read';
 
 const wsCorsOrigins = process.env.CORS_ORIGINS
   ? process.env.CORS_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
@@ -234,37 +235,31 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('message:read')
   async handleMessageRead(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { conversationId: string; messageId: string }
+    @MessageBody() data: { conversationId: string; messageId: string; through?: boolean }
   ) {
     const user = client.data?.user;
-    if (!user || !data?.conversationId || !data?.messageId) return;
-
-    if (!client.rooms.has(`conv:${data.conversationId}`)) {
-      return;
+    if (!user || typeof data?.conversationId !== 'string' || typeof data?.messageId !== 'string' ||
+        !data.conversationId || !data.messageId) {
+      return { success: false };
     }
 
-    const message = await this.prisma.message.findUnique({
-      where: { id: data.messageId },
-      select: { id: true, conversationId: true, status: true },
-    });
-    if (!message || message.conversationId !== data.conversationId) {
-      return;
+    const { conversationId, messageId } = data;
+    const through = data.through === true;
+    // A room can load before its socket join completes; the update checks membership in the database.
+    if (!through && !client.rooms.has(`conv:${conversationId}`)) {
+      return { success: false };
     }
 
-    const status = (message.status as Record<string, { delivered: boolean; read: boolean }>) || {};
-    if (!status[user.id]?.read) {
-      status[user.id] = { delivered: true, read: true };
-      await this.prisma.message.update({
-        where: { id: message.id },
-        data: { status },
-      });
+    try {
+      if (await markMessagesRead(this.prisma, conversationId, messageId, user.id, through)) {
+        this.broadcastMessageRead(conversationId, messageId, user.id);
+        this.server?.to(`user:${user.id}`).emit('conversation:updated', { conversationId });
+      }
+      return { success: true };
+    } catch (err) {
+      this.logger.error('Could not save read receipts', err);
+      return { success: false };
     }
-
-    client.to(`conv:${data.conversationId}`).emit('message:read', {
-      conversationId: data.conversationId,
-      messageId: data.messageId,
-      userId: user.id,
-    });
   }
 
   /**
@@ -298,12 +293,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   /**
    * Broadcast message deletion
    */
-  broadcastDeletedMessage(conversationId: string, messageId: string) {
+  broadcastDeletedMessage(conversationId: string, messageId: string, participantIds: string[]) {
     if (!this.server) return;
     this.server.to(`conv:${conversationId}`).emit('message:deleted', {
       conversationId,
       messageId,
     });
+    if (participantIds.length) {
+      this.server.to(participantIds.map((id) => `user:${id}`)).emit('conversation:updated', { conversationId });
+    }
   }
 
   /**

@@ -20,6 +20,11 @@ export interface Conversation {
   participants_ids: string[];
 }
 
+export interface ConversationListItem extends Conversation {
+  lastMessage: { createdAt: string; preview: string } | null;
+  unreadCount: number;
+}
+
 export interface FileMetadata {
   id: string;
   name: string;

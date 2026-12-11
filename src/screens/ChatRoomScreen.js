@@ -4,6 +4,7 @@ import {
   Text,
   TextInput,
   FlatList,
+  AppState,
   StyleSheet,
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import Animated from 'react-native-reanimated';
@@ -74,6 +76,7 @@ export default function ChatRoomScreen({ route, navigation }) {
   const historyScrollAnchor = useRef(null);
   const typingTimeoutRef = useRef(null);
   const inFlightFileIdsRef = useRef(new Set());
+  const lastReadMessageId = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -99,7 +102,6 @@ export default function ChatRoomScreen({ route, navigation }) {
     leaveConversation,
     sendTypingStart,
     sendTypingStop,
-    sendMarkRead,
     typingUsers,
   } = useSocket();
   const { setActiveConversationId } = useNotification();
@@ -131,12 +133,13 @@ export default function ChatRoomScreen({ route, navigation }) {
   }, [setComposerText, sendTypingStart, sendTypingStop, conversationId]);
 
   // Join/leave WebSocket room
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    if (!isConnected) return;
     joinConversation(conversationId);
     return () => {
       leaveConversation(conversationId);
     };
-  }, [conversationId, joinConversation, leaveConversation]);
+  }, [conversationId, isConnected, joinConversation, leaveConversation]));
 
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -165,38 +168,50 @@ export default function ChatRoomScreen({ route, navigation }) {
 
   const {
     data: messagesResponse,
+    dataUpdatedAt,
     isLoading,
     refetch,
     error,
   } = useMessages(conversationId, undefined, { refetchInterval: isConnected ? 30000 : 3000 });
 
-  // Real-time message push & deletion listener
+  const newestMessageId = messagesResponse?.data?.at(-1)?.id;
+  useFocusEffect(useCallback(() => {
+    if (!isConnected || !socket || !newestMessageId || !dataUpdatedAt) return;
+
+    const markRead = (appState) => {
+      if (appState !== 'active' || !socket.connected || lastReadMessageId.current === newestMessageId) return;
+      lastReadMessageId.current = newestMessageId;
+      socket.timeout(5000).emit('message:read', { conversationId, messageId: newestMessageId, through: true }, (err, result) => {
+        // A lost acknowledgement can be retried when message history refreshes.
+        if ((err || !result?.success) && lastReadMessageId.current === newestMessageId) {
+          lastReadMessageId.current = null;
+        }
+      });
+    };
+    markRead(AppState.currentState);
+    const subscription = AppState.addEventListener('change', markRead);
+    return () => subscription.remove();
+  }, [conversationId, dataUpdatedAt, isConnected, newestMessageId, socket]));
+
   useEffect(() => {
     if (!socket) return;
 
-    const handleNewMessage = (payload) => {
-      if (payload?.conversationId === conversationId && payload?.message) {
-        refetch();
-        if (payload.message.id) {
-          sendMarkRead(conversationId, payload.message.id);
-        }
-      }
-    };
-
-    const handleDeletedMessage = (payload) => {
+    const handleMessageChange = (payload) => {
       if (payload?.conversationId === conversationId) {
         refetch();
       }
     };
 
-    socket.on('message:new', handleNewMessage);
-    socket.on('message:deleted', handleDeletedMessage);
+    socket.on('message:new', handleMessageChange);
+    socket.on('message:deleted', handleMessageChange);
+    socket.on('message:read', handleMessageChange);
 
     return () => {
-      socket.off('message:new', handleNewMessage);
-      socket.off('message:deleted', handleDeletedMessage);
+      socket.off('message:new', handleMessageChange);
+      socket.off('message:deleted', handleMessageChange);
+      socket.off('message:read', handleMessageChange);
     };
-  }, [socket, conversationId, refetch, sendMarkRead]);
+  }, [socket, conversationId, refetch]);
 
   const [prevConversationId, setPrevConversationId] = useState(conversationId);
   const [olderMessages, setOlderMessages] = useState([]);

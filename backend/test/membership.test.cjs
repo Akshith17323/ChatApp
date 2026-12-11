@@ -270,16 +270,23 @@ test('file access control: conversation participant CAN download shared file (20
 
 test('message delete: sender CAN delete their own message (200 OK)', async () => {
   let deletedId = null;
+  let broadcast = null;
   const service = new MessageService({
     message: {
-      findUnique: async ({ where }) => ({ id: where.id, senderId: ALICE, conversationId: CHAT }),
+      findUnique: async ({ where }) => ({
+        id: where.id, senderId: ALICE, conversationId: CHAT,
+        conversation: { participants_ids: [ALICE, BOB] },
+      }),
       delete: async ({ where }) => { deletedId = where.id; return { id: where.id }; },
     },
+  }, {
+    broadcastDeletedMessage: (...args) => { broadcast = args; },
   });
 
   const res = await service.deleteMessage('msg-123', ALICE);
   assert.equal(res.success, true);
   assert.equal(deletedId, 'msg-123');
+  assert.deepEqual(broadcast, [CHAT, 'msg-123', [ALICE, BOB]]);
 });
 
 test('message delete: another user cannot delete message (403 Forbidden)', async () => {

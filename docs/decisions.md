@@ -1,5 +1,12 @@
 # Architecture & Design Decisions
 
+### 2026-12-11: Exact inbox unread counts
+- **Options considered:** Reuse per-message read receipts or add a per-chat, per-person read cursor.
+- **Decision:** On `bugfix`, reuse receipts for exact counts in DMs and groups, and mark through the newest loaded message on open.
+- **Why:** No schema migration or receipt backfill; atomic updates keep group members' receipts independent.
+- **My reasoning:** "exact count"; "option A quick".
+- **Revisit if:** Long histories make counting unread messages noticeably slow.
+
 ### 2026-12-05: Keyboard Handling in the Chat Composer
 - **Options Considered:**
   - Option A: `KeyboardAvoidingView` with `behavior="padding"` on both platforms
