@@ -32,6 +32,7 @@ import { messageApi } from '../api/messageApi';
 import { fileApi } from '../api/fileApi';
 import { mergeChatMessages } from '../utils/messageOutbox';
 import { getMessageKey, updateMessageMotion } from '../utils/messageMotion';
+import { isSameDay, getMessageDayLabel } from '../utils/messageTime';
 import { motion } from '../theme/motion';
 import { monoFont } from '../theme/typography';
 import AppleAvatar from '../components/AppleAvatar';
@@ -603,6 +604,11 @@ export default function ChatRoomScreen({ route, navigation }) {
     const messageKey = getMessageKey(item, localMessageKeys);
     const isMine = item.senderId === user?.id;
     const isLastMessage = index === messages.length - 1;
+    const previousMessage = index > 0 ? messages[index - 1] : null;
+    const showDayLabel = !previousMessage || !isSameDay(
+      new Date(previousMessage.createdAt),
+      new Date(item.createdAt)
+    );
     const senderName = isMine
       ? 'You'
       : userMap.get(item.senderId) || `User (${item.senderId.slice(-4)})`;
@@ -636,6 +642,12 @@ export default function ChatRoomScreen({ route, navigation }) {
         onEntered={markMessageEntered}
         style={styles.messageWrapper}
       >
+        {showDayLabel && (
+          <View style={styles.dayLabelRow}>
+            <Text style={styles.dayLabelText}>{getMessageDayLabel(item.createdAt)}</Text>
+          </View>
+        )}
+
         {!isMine && type === 'GROUP' && (
           <Text style={styles.groupSenderLabel}>{senderName}</Text>
         )}
@@ -1108,6 +1120,20 @@ const createStyles = (colors) => StyleSheet.create({
   },
   messageWrapper: {
     marginBottom: 8,
+  },
+  dayLabelRow: {
+    alignItems: 'center',
+    marginVertical: 12,
+  },
+  dayLabelText: {
+    fontFamily: monoFont,
+    fontSize: 11,
+    color: colors.mutedText,
+    backgroundColor: colors.surfaceMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+    overflow: 'hidden',
   },
   groupSenderLabel: {
     fontFamily: monoFont,
