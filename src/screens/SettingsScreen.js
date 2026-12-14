@@ -3,6 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
+  Alert,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +15,19 @@ import AppleAvatar from '../components/AppleAvatar';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { motion } from '../theme/motion';
 import { monoFont } from '../theme/typography';
+
+const SIGN_OUT_MESSAGE = 'You will need to sign in again to use this account.';
+
+function confirmSignOut(onConfirm) {
+  if (Platform.OS === 'web') {
+    if (window.confirm(`Sign Out\n\n${SIGN_OUT_MESSAGE}`)) onConfirm();
+    return;
+  }
+  Alert.alert('Sign Out', SIGN_OUT_MESSAGE, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Sign Out', style: 'destructive', onPress: onConfirm },
+  ]);
+}
 
 const APPEARANCE_OPTIONS = [
   { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
@@ -99,8 +114,10 @@ export default function SettingsScreen() {
         <View style={styles.groupedCard}>
           <AnimatedPressable
             style={styles.dangerRow}
-            onPress={logout}
+            onPress={() => confirmSignOut(logout)}
             activeOpacity={0.6}
+            accessibilityLabel="Sign out"
+            accessibilityHint="Asks you to confirm before signing out"
           >
             <Text style={styles.dangerRowText}>Sign out</Text>
           </AnimatedPressable>
