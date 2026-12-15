@@ -55,7 +55,6 @@ export default function ChatStack() {
             component={NewChatScreen}
             options={{
               title: 'New Message',
-              headerBackTitle: 'Cancel',
               headerShadowVisible: false,
             }}
           />
