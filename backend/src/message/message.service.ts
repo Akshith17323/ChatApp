@@ -78,6 +78,33 @@ export class MessageService {
   }
 
   /**
+   * Search message content across conversations the caller participates in.
+   * Returns the 50 most recent matches, newest first.
+   */
+  async searchMessages(query: string, userId: string) {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      throw new BadRequestException('Search query is required');
+    }
+
+    return this.prisma.message.findMany({
+      where: {
+        content: { contains: trimmed, mode: 'insensitive' },
+        conversation: { participants_ids: { has: userId } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        content: true,
+        conversationId: true,
+        createdAt: true,
+        senderId: true,
+      },
+    });
+  }
+
+  /**
    * Create a new message.
    * senderId comes from the authenticated user, not the request body.
    * Builds default status JSON: sender = delivered+read, others = false.

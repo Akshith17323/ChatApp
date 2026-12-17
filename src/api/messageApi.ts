@@ -3,6 +3,7 @@ import {
   CreateMessagePayload,
   GetMessagesParams,
   Message,
+  MessageSearchResult,
   PaginatedMessagesResponse,
 } from './types';
 
@@ -22,6 +23,15 @@ export const messageApi = {
     }
 
     return apiFetch<PaginatedMessagesResponse>(`/message?${searchParams.toString()}`);
+  },
+
+  /**
+   * Search message content across all conversations the user participates in.
+   * GET /message/search?q=...
+   */
+  async searchMessages(query: string): Promise<MessageSearchResult[]> {
+    const searchParams = new URLSearchParams({ q: query });
+    return apiFetch<MessageSearchResult[]>(`/message/search?${searchParams.toString()}`);
   },
 
   /**

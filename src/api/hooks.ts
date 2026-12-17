@@ -11,6 +11,7 @@ import {
   User,
   CreateConversationPayload,
   CreateMessagePayload,
+  MessageSearchResult,
   PaginatedMessagesResponse,
 } from './types';
 import { getAuthHeader } from './config';
@@ -120,6 +121,21 @@ export function useMessages(
       }),
     enabled: isEnabled,
     refetchInterval: options?.refetchInterval ?? 3000,
+  });
+}
+
+/**
+ * Search message content across the user's conversations.
+ * Disabled when the query is blank.
+ */
+export function useMessageSearch(query: string) {
+  const hasAuth = !!getAuthHeader();
+  const trimmed = query.trim();
+  return useQuery<MessageSearchResult[], Error>({
+    queryKey: ['messageSearch', trimmed],
+    queryFn: () => messageApi.searchMessages(trimmed),
+    enabled: hasAuth && trimmed.length > 0,
+    staleTime: 10 * 1000,
   });
 }
 

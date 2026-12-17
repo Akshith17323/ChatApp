@@ -23,6 +23,16 @@ export class GetMessagesDto {
   from_message_cursor?: string;
 }
 
+export class SearchMessagesDto {
+  @ApiProperty({
+    description: 'Text to match inside message content (case-insensitive)',
+    example: 'meeting',
+  })
+  @IsString()
+  @MinLength(1)
+  q: string;
+}
+
 // ─── Request Body DTO ─────────────────────────────────────────────────────────
 
 export class CreateMessageDto {

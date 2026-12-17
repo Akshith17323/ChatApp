@@ -11,6 +11,7 @@ import {
 import { MessageService } from './message.service';
 import {
   GetMessagesDto,
+  SearchMessagesDto,
   CreateMessageDto,
   MessageResponseDto,
   PaginatedMessagesResponseDto,
@@ -56,6 +57,25 @@ export class MessageController {
       user.id,
       query.from_message_cursor,
     );
+  }
+
+  @Get('search')
+  @ApiOperation({
+    summary: 'Search messages',
+    description:
+      'Searches message text across conversations the caller participates in. ' +
+      'Case-insensitive substring match, newest matches first (max 50).',
+  })
+  @ApiQuery({
+    name: 'q',
+    description: 'Text to match inside message content',
+    example: 'meeting',
+  })
+  @ApiResponse({ status: 200, description: 'Matching messages', type: [MessageResponseDto] })
+  @ApiResponse({ status: 400, description: 'Search query is blank' })
+  @ApiResponse({ status: 401, description: 'Missing or invalid Authorization header' })
+  searchMessages(@Query() query: SearchMessagesDto, @CurrentUser() user: any) {
+    return this.messageService.searchMessages(query.q, user.id);
   }
 
   @Post()

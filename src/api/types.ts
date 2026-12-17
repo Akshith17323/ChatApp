@@ -60,6 +60,14 @@ export interface PaginatedMessagesResponse {
   count: number;
 }
 
+export interface MessageSearchResult {
+  id: string;
+  content?: string | null;
+  conversationId: string;
+  createdAt: string;
+  senderId: string;
+}
+
 export interface CreateConversationPayload {
   type?: ConversationType;
   name?: string;
