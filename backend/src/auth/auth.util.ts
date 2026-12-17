@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { HttpException, HttpStatus, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import * as jwt from 'jsonwebtoken';
 
@@ -6,10 +6,38 @@ import * as jwt from 'jsonwebtoken';
 const SCRYPT = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const HASH_PREFIX = 'scrypt$32768$8$3';
 
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || !process.env.JWT_REFRESH_SECRET)) {
+  throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be set in production');
+}
+
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-chat-app-jwt-secret-key-change-in-prod';
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'dev-chat-app-refresh-secret-key-change-in-prod';
 const ACCESS_TOKEN_EXPIRATION = '15m';
 const REFRESH_TOKEN_EXPIRATION = '30d';
+
+const authAttempts = new Map<string, { expiresAt: number; count: number }>();
+let nextAuthCleanup = 0;
+
+export function enforceAuthRateLimit(ip: string, limit = 20, windowMs = 60_000): void {
+  const now = Date.now();
+  if (now >= nextAuthCleanup) {
+    for (const [key, entry] of authAttempts) {
+      if (entry.expiresAt <= now) authAttempts.delete(key);
+    }
+    nextAuthCleanup = now + windowMs;
+  }
+  let entry = authAttempts.get(ip);
+  if (!entry || entry.expiresAt <= now) {
+    if (!entry && authAttempts.size >= 10_000) {
+      throw new HttpException('Too many authentication attempts. Please try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    entry = { expiresAt: now + windowMs, count: 0 };
+    authAttempts.set(ip, entry);
+  }
+  if (++entry.count > limit) {
+    throw new HttpException('Too many authentication attempts. Please try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
+  }
+}
 
 function derive(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {

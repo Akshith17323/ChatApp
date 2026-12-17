@@ -42,7 +42,7 @@ Authorization: Basic <username>:<password>
 
 ### 💬 Conversation Endpoints (`/conversation`)
 - **`GET /conversation`**
-  - **Summary:** List all conversations the authenticated user is part of (sorted newest first).
+  - **Summary:** List the signed-in user's conversations by latest activity, with a last-message preview and exact incoming unread count. Empty conversations fall back to their creation time.
   - **Response:** `ConversationResponseDto[]`
     ```json
     [
@@ -52,7 +52,9 @@ Authorization: Basic <username>:<password>
         "type": "DM",
         "createdAt": "2026-10-28T10:30:00.000Z",
         "createdBy": "64b8f9e2c4a3b12d4e5f6789",
-        "participants_ids": ["64b8f9e2c4a3b12d4e5f6789", "64b8f9e2c4a3b12d4e5f6790"]
+        "participants_ids": ["64b8f9e2c4a3b12d4e5f6789", "64b8f9e2c4a3b12d4e5f6790"],
+        "lastMessage": { "createdAt": "2026-10-28T10:45:00.000Z", "preview": "See you soon" },
+        "unreadCount": 2
       }
     ]
     ```

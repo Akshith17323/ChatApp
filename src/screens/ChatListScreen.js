@@ -25,7 +25,7 @@ export default function ChatListScreen({ navigation }) {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(createStyles);
   const { user } = useAuth();
-  const { onlineUserIds, socket } = useSocket();
+  const { onlineUserIds, socket, isConnected } = useSocket();
   const [searchQuery, setSearchQuery] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const {
@@ -33,7 +33,7 @@ export default function ChatListScreen({ navigation }) {
     isLoading,
     refetch,
     error,
-  } = useConversations();
+  } = useConversations({ refetchInterval: isConnected ? 30000 : 5000 });
 
   const { data: users } = useUsers();
   const trimmedQuery = searchQuery.trim();
@@ -134,7 +134,9 @@ export default function ChatListScreen({ navigation }) {
   const renderConversationItem = ({ item }) => {
     const title = getConversationTitle(item);
     const isDm = item.type === 'DM';
-    const dateStr = formatRowDate(item.createdAt);
+    const dateStr = formatRowDate(item.lastMessage?.createdAt ?? item.createdAt);
+    const preview = item.lastMessage?.preview ?? 'No messages yet';
+    const unreadCount = item.unreadCount ?? 0;
     const memberCount = item.participants_ids?.length || 0;
     const otherId = isDm ? item.participants_ids?.find((id) => id !== user?.id) : null;
     const isOnline = isDm && otherId ? onlineUserIds.has(otherId) : false;
@@ -144,7 +146,7 @@ export default function ChatListScreen({ navigation }) {
         style={styles.chatRow}
         activeOpacity={0.7}
         pressScale={0.99}
-        accessibilityLabel={`Open conversation with ${title}`}
+        accessibilityLabel={`${title}. ${preview}${unreadCount > 0 ? `. ${unreadCount} unread` : ''}`}
         onPress={() =>
           navigation.navigate('ChatRoom', {
             conversationId: item.id,
@@ -171,17 +173,21 @@ export default function ChatListScreen({ navigation }) {
             </Text>
             <View style={styles.timeChevronRow}>
               <Text style={styles.chatTime}>{dateStr}</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={14}
-                color={colors.secondaryText}
-                style={styles.chevron}
-              />
+              {unreadCount > 0 ? (
+                <Text style={styles.unreadCount}>{unreadCount}</Text>
+              ) : (
+                <Ionicons
+                  name="chevron-forward"
+                  size={14}
+                  color={colors.secondaryText}
+                  style={styles.chevron}
+                />
+              )}
             </View>
           </View>
 
           <Text style={styles.chatSubtitle} numberOfLines={2}>
-            {isDm ? (isOnline ? 'Online' : 'Offline') : `${memberCount} members`}
+            {preview}
           </Text>
 
           {/* Inset Hairline Separator */}
@@ -390,6 +396,19 @@ const createStyles = (colors) => StyleSheet.create({
   },
   chevron: {
     marginLeft: 4,
+  },
+  unreadCount: {
+    minWidth: 20,
+    paddingHorizontal: 5,
+    marginLeft: 6,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: colors.outgoingBubble,
+    color: colors.onPrimary,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 20,
+    textAlign: 'center',
   },
   chatSubtitle: {
     fontFamily: monoFont,

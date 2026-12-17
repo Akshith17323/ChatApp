@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach, beforeEach } from 'node:test';
-import { apiFetch, setApiConfig, setAccessToken } from '../src/api/config.ts';
+import { apiFetch, setApiConfig, setAccessToken, getAccessToken, setOnAuthFailure } from '../src/api/config.ts';
 import { secureStorage } from '../src/utils/secureStorage.ts';
 
 const CONFIG = { baseUrl: 'https://chat.test' };
@@ -13,6 +13,7 @@ beforeEach(() => {
 afterEach(async () => {
   setApiConfig({ baseUrl: 'https://chat.test' });
   setAccessToken(null);
+  setOnAuthFailure(null);
   await secureStorage.clearRefreshToken();
 });
 
@@ -145,4 +146,98 @@ test('preserves HTTP rejection status for safe retry decisions', async (t) => {
   await assert.rejects(apiFetch('/message'), (error) =>
     error.status === 400 && error.message === 'Invalid conversation, Invalid content'
   );
+});
+
+test('deduplicates concurrent 401 refresh calls with a single refresh request', async (t) => {
+  await secureStorage.setRefreshToken('shared-refresh-token');
+
+  let refreshCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://chat.test/auth/refresh') {
+      refreshCalls++;
+      return new Response(
+        JSON.stringify({
+          accessToken: 'deduped-access-token',
+          refreshToken: 'deduped-refresh-token',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (options.headers.Authorization === 'Bearer test-access-token-123') {
+      return new Response(JSON.stringify({ message: 'Expired' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    assert.equal(options.headers.Authorization, 'Bearer deduped-access-token');
+    return new Response(JSON.stringify({ ok: url }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  const [r1, r2, r3] = await Promise.all([
+    apiFetch('/user/profile'),
+    apiFetch('/conversation'),
+    apiFetch('/message?conversation_id=1'),
+  ]);
+
+  assert.equal(refreshCalls, 1);
+  assert.deepEqual(r1, { ok: 'https://chat.test/user/profile' });
+  assert.deepEqual(r2, { ok: 'https://chat.test/conversation' });
+  assert.deepEqual(r3, { ok: 'https://chat.test/message?conversation_id=1' });
+});
+
+test('clears stored tokens and invokes onAuthFailure when refresh fails', async (t) => {
+  await secureStorage.setRefreshToken('revoked-refresh-token');
+  let authFailedCount = 0;
+  setOnAuthFailure(() => {
+    authFailedCount++;
+  });
+
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url === 'https://chat.test/auth/refresh') {
+      return new Response(JSON.stringify({ message: 'Revoked' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ message: 'Unauthorized' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  await assert.rejects(apiFetch('/user/profile'), (err) => err.status === 401);
+  assert.equal(authFailedCount, 1);
+  assert.equal(getAccessToken(), null);
+  assert.equal(await secureStorage.getRefreshToken(), null);
+});
+
+test('skipAuth omits Authorization header and bypasses 401 refresh loop', async (t) => {
+  await secureStorage.setRefreshToken('should-not-be-used');
+  let refreshCalled = false;
+
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://chat.test/auth/refresh') {
+      refreshCalled = true;
+    }
+    assert.equal(options.headers.Authorization, undefined);
+    return new Response(JSON.stringify({ message: 'Invalid credentials' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  await assert.rejects(
+    apiFetch('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: 'a', password: 'b' }),
+      skipAuth: true,
+    }),
+    (err) => err.status === 401
+  );
+  assert.equal(refreshCalled, false);
 });

@@ -15,6 +15,7 @@ import { FILE_META_SELECT, toFileResponse } from '../file/file.service';
 import { ChatGateway } from './chat.gateway';
 import { FcmService } from './fcm.service';
 import { FACTS } from '../bot/facts.data';
+import { markMessagesRead } from './message-read';
 
 const PAGE_SIZE = 20;
 
@@ -41,7 +42,7 @@ export class MessageService {
     await this.requireParticipant(conversationId, userId);
     const query: any = {
       where: { conversationId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: PAGE_SIZE,
       select: {
         id: true,
@@ -208,16 +209,7 @@ export class MessageService {
       setTimeout(async () => {
         try {
           // 1. Mark message as delivered and read (blue double checkmarks)
-          const currentMsg = await this.prisma.message.findUnique({
-            where: { id: message.id },
-            select: { status: true },
-          });
-          const status = (currentMsg?.status as Record<string, { delivered: boolean; read: boolean }>) || {};
-          status[botUser.id] = { delivered: true, read: true };
-          await this.prisma.message.update({
-            where: { id: message.id },
-            data: { status },
-          });
+          if (!(await markMessagesRead(this.prisma, dto.conversation_id, message.id, botUser.id))) return;
           this.chatGateway?.broadcastMessageRead(dto.conversation_id, message.id, botUser.id);
 
           // 2. Start visible typing indicator
@@ -265,9 +257,10 @@ export class MessageService {
       const bodyPreview = (response as any).content || (file ? `Sent file: ${file.name}` : 'Sent a photo');
 
       for (const recipient of participants) {
-        if (recipient.id !== senderId && (recipient as any).pushToken) {
+        const pushToken = (recipient as any).pushToken?.trim();
+        if (recipient.id !== senderId && pushToken) {
           void this.fcmService.sendPushNotification({
-            token: (recipient as any).pushToken,
+            token: pushToken,
             title: senderName,
             body: bodyPreview,
             data: {
@@ -289,7 +282,10 @@ export class MessageService {
   async deleteMessage(messageId: string, userId: string) {
     const message = await this.prisma.message.findUnique({
       where: { id: messageId },
-      select: { id: true, senderId: true, conversationId: true },
+      select: {
+        id: true, senderId: true, conversationId: true, fileId: true,
+        conversation: { select: { participants_ids: true } },
+      },
     });
     if (!message) {
       throw new NotFoundException(`Message '${messageId}' not found`);
@@ -300,8 +296,15 @@ export class MessageService {
 
     await this.prisma.message.delete({ where: { id: messageId } });
 
+    if (message.fileId) {
+      const remainingRefs = await this.prisma.message.count({ where: { fileId: message.fileId } });
+      if (remainingRefs === 0) {
+        await this.prisma.file.delete({ where: { id: message.fileId } }).catch(() => {});
+      }
+    }
+
     try {
-      this.chatGateway?.broadcastDeletedMessage(message.conversationId, messageId);
+      this.chatGateway?.broadcastDeletedMessage(message.conversationId, messageId, message.conversation.participants_ids);
     } catch (err: any) {
       this.logger.warn(`WS delete broadcast error: ${err?.message}`);
     }

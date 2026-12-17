@@ -3,6 +3,7 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
+import type { Conversation } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateConversationDto } from './dto/conversation.dto';
 
@@ -10,33 +11,41 @@ import { CreateConversationDto } from './dto/conversation.dto';
 export class ConversationService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Returns all conversations the user is a participant in,
-   * sorted by createdAt descending (newest first).
-   */
   async getUserConversations(userId: string) {
-    const conversations = await this.prisma.conversation.findMany({
-      where: {
-        participants_ids: {
-          has: userId,
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-      select: {
-        id: true,
-        name: true,
-        type: true,
-        createdAt: true,
-        createdBy: true,
-        participants_ids: true,
-      },
-    });
+    // shortcut: exact counts scan each chat's incoming messages; revisit per-member cursors if inbox latency grows.
+    const conversations = await this.prisma.$queryRaw<(Conversation & {
+      lastMessageAt: Date | null;
+      lastMessagePreview: string | null;
+      unreadCount: number;
+    })[]>`
+      SELECT c.id, c.name, c.type, c."createdAt", c."createdBy", c.participants_ids,
+        latest."createdAt" AS "lastMessageAt", latest.preview AS "lastMessagePreview",
+        (SELECT count(*)::int FROM messages m
+          WHERE m."conversationId" = c.id AND m."senderId" <> ${userId}
+            AND (m.status #> ARRAY[${userId}::text, 'read']) IS DISTINCT FROM 'true'::jsonb) AS "unreadCount"
+      FROM conversations c
+      LEFT JOIN LATERAL (
+        SELECT m."createdAt", COALESCE(NULLIF(left(btrim(m.content), 160), ''), CASE
+          WHEN f.kind = 'IMAGE' OR m."imageInfo" IS NOT NULL THEN 'Photo'
+          WHEN m."fileId" IS NOT NULL THEN 'Attachment'
+          ELSE 'Message'
+        END) AS preview
+        FROM messages m
+        LEFT JOIN files f ON f.id = m."fileId"
+        WHERE m."conversationId" = c.id
+        ORDER BY m."createdAt" DESC, m.id DESC
+        LIMIT 1
+      ) latest ON true
+      WHERE c.participants_ids @> ARRAY[${userId}::text]
+      ORDER BY COALESCE(latest."createdAt", c."createdAt") DESC, c.id DESC
+    `;
     // Preserve legacy chats and their members, but never label a multi-person chat as private.
-    return conversations.map((conversation) => ({
+    return conversations.map(({ lastMessageAt, lastMessagePreview, ...conversation }) => ({
       ...conversation,
       type: conversation.type === 'DM' && conversation.participants_ids.length !== 2 ? 'GROUP' : conversation.type,
+      lastMessage: lastMessageAt && lastMessagePreview !== null
+        ? { createdAt: lastMessageAt, preview: lastMessagePreview }
+        : null,
     }));
   }
 

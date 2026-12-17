@@ -3,7 +3,9 @@ import {
   setApiConfig,
   DEFAULT_BASE_URL,
   setAccessToken,
+  getAccessToken,
   setOnAuthFailure,
+  setOnTokenRefresh,
 } from '../api/config';
 import { authApi } from '../api/authApi';
 import { userApi } from '../api/userApi';
@@ -37,6 +39,9 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     authAttemptRef.current += 1;
+    if (getAccessToken()) {
+      await userApi.updatePushToken('').catch(() => {});
+    }
     const refreshToken = await secureStorage.getRefreshToken();
     if (refreshToken) {
       authApi.logout(refreshToken).catch(() => {});
@@ -49,12 +54,18 @@ export function AuthProvider({ children }) {
     queryClient.clear();
   }, [queryClient]);
 
-  // Hook 401 refresh failure to trigger automatic logout
+  // Hook 401 refresh failure and token rotation into React state
   useEffect(() => {
     setOnAuthFailure(() => {
       logout();
     });
-    return () => setOnAuthFailure(null);
+    setOnTokenRefresh((newToken) => {
+      setTokenState(newToken);
+    });
+    return () => {
+      setOnAuthFailure(null);
+      setOnTokenRefresh(null);
+    };
   }, [logout]);
 
   // Restore authenticated session on app mount if valid refresh token exists

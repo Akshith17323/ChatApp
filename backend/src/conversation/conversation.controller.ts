@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { ConversationService } from './conversation.service';
 import {
+  ConversationListItemDto,
   ConversationResponseDto,
   CreateConversationDto,
 } from './dto/conversation.dto';
@@ -24,13 +25,13 @@ export class ConversationController {
     summary: 'List my conversations',
     description:
       'Returns all conversations the authenticated user participates in, ' +
-      'sorted by createdAt descending (newest first). ' +
-      'User is identified from the Basic Authorization header. Legacy multi-person DMs are returned as groups.',
+      'newest activity first, with a last message preview and an exact personal unread count. ' +
+      'Empty conversations use their creation time. Legacy multi-person DMs are returned as groups.',
   })
   @ApiResponse({
     status: 200,
     description: 'Array of conversations returned successfully',
-    type: [ConversationResponseDto],
+    type: [ConversationListItemDto],
   })
   @ApiResponse({ status: 401, description: 'Missing or invalid Authorization header' })
   getConversations(@CurrentUser() user: any) {
