@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, MinLength, ValidateIf } from 'class-validator';
+import { IsString, IsOptional, MinLength, ValidateIf, MaxLength } from 'class-validator';
 import { FileResponseDto } from '../../file/dto/file.dto';
 
 // ─── Query DTO ────────────────────────────────────────────────────────────────
@@ -70,6 +70,17 @@ export class CreateMessageDto {
   @IsOptional()
   @IsString()
   file_id?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Client-generated idempotency key. Repeating the same value from the same sender returns the ' +
+      'already-stored message instead of creating a duplicate.',
+    example: 'local-1734590000000-0',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  client_id?: string;
 }
 
 // ─── Response DTOs ────────────────────────────────────────────────────────────
