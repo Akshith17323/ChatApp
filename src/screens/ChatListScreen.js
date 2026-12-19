@@ -15,7 +15,7 @@ import Animated from 'react-native-reanimated';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import { useSocket } from '../context/SocketContext';
-import { useConversations, useUsers } from '../api/hooks';
+import { useConversations, useUsers, useMessageSearch } from '../api/hooks';
 import AppleAvatar from '../components/AppleAvatar';
 import AnimatedPressable from '../components/AnimatedPressable';
 import { motion } from '../theme/motion';
@@ -36,6 +36,13 @@ export default function ChatListScreen({ navigation }) {
   } = useConversations({ refetchInterval: isConnected ? 30000 : 5000 });
 
   const { data: users } = useUsers();
+  const trimmedQuery = searchQuery.trim();
+  const { data: messageMatches } = useMessageSearch(trimmedQuery);
+
+  const matchedConversationIds = useMemo(
+    () => new Set((messageMatches ?? []).map((m) => m.conversationId)),
+    [messageMatches]
+  );
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -116,13 +123,13 @@ export default function ChatListScreen({ navigation }) {
 
   const filteredConversations = useMemo(() => {
     if (!conversations) return [];
-    if (!searchQuery.trim()) return conversations;
-    const query = searchQuery.toLowerCase();
+    if (!trimmedQuery) return conversations;
+    const query = trimmedQuery.toLowerCase();
     return conversations.filter((item) => {
       const title = getConversationTitle(item).toLowerCase();
-      return title.includes(query);
+      return title.includes(query) || matchedConversationIds.has(item.id);
     });
-  }, [conversations, searchQuery, getConversationTitle]);
+  }, [conversations, trimmedQuery, getConversationTitle, matchedConversationIds]);
 
   const renderConversationItem = ({ item }) => {
     const title = getConversationTitle(item);
@@ -258,7 +265,7 @@ export default function ChatListScreen({ navigation }) {
             </View>
             <Text style={styles.emptyTitle}>{searchQuery.trim() ? 'No results' : 'No messages'}</Text>
             <Text style={styles.emptySubtitle}>
-              {searchQuery.trim() ? 'Try a different name' : 'Start a conversation to begin messaging'}
+              {searchQuery.trim() ? 'Try a different search' : 'Start a conversation to begin messaging'}
             </Text>
             <AnimatedPressable
               style={styles.newChatBtn}

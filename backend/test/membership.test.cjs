@@ -106,6 +106,29 @@ test('history accepts a valid cursor in the same conversation', async () => {
   assert.equal(result.count, 1);
 });
 
+test('message search scopes matches to the caller conversations and query text', async () => {
+  let captured = null;
+  const service = makeMessageService({
+    message: {
+      findMany: async (args) => {
+        captured = args;
+        return [{ id: 'msg-1', content: 'Meeting tomorrow', conversationId: CHAT }];
+      },
+    },
+  });
+  const results = await service.searchMessages('  meeting ', ALICE);
+  assert.equal(results.length, 1);
+  assert.deepEqual(captured.where.content, { contains: 'meeting', mode: 'insensitive' });
+  assert.equal(captured.where.conversation.participants_ids.has, ALICE);
+  assert.deepEqual(captured.orderBy, { createdAt: 'desc' });
+  assert.equal(captured.take, 50);
+});
+
+test('blank message search is rejected with 400 Bad Request', async () => {
+  const service = makeMessageService();
+  await assert.rejects(service.searchMessages('   ', ALICE), hasStatus(400));
+});
+
 test('cannot attach someone else file to a message (403 Forbidden)', async () => {
   const service = makeMessageService();
   await assert.rejects(
