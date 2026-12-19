@@ -49,6 +49,7 @@ FEATURES.md
 
 # Agent working agreement
 AGENTS.md
+AGENTS.proposed.md
 agents.md
 CLAUDE.md
 
@@ -56,7 +57,13 @@ CLAUDE.md
 docs/issues.md
 docs/issues-archive.md
 docs/upcoming-features.md
+docs/decisions.md
+docs/decisions-archive.md
 docs/refactoring-plan.md
+EVALUATION_AND_FIXES.md
+
+# local secrets/config
+google-services.json
 
 .env
 .env.*
