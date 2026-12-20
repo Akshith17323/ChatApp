@@ -44,9 +44,12 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
   let sequence = 0;
   const listeners = new Set<() => void>();
   const isCurrent = () => active && (dependencies.isCurrent?.() ?? true);
+  const attempts = new Map<string, Promise<void>>();
+  // Do not write before the stored outbox is loaded, or saved messages get overwritten.
+  let restoredDone = !dependencies.storage;
 
   const persist = () => {
-    if (!dependencies.storage) return;
+    if (!dependencies.storage || !restoredDone) return;
     const pending = messages.filter((message) => message.localStatus !== 'sent');
     // Storage failure must not break sending; the in-memory outbox still works.
     void dependencies.storage.save(pending).catch(() => {});
@@ -61,7 +64,12 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
   const restored = (dependencies.storage
     ? dependencies.storage.load()
         .then((saved) => {
-          if (!isCurrent() || !Array.isArray(saved)) return;
+          restoredDone = true;
+          if (!isCurrent()) return;
+          if (!Array.isArray(saved)) {
+            persist();
+            return;
+          }
           const currentIds = new Set(messages.map((message) => message.clientId));
           const restoredMessages = saved
             .filter((message) =>
@@ -81,9 +89,12 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
                 : message
             ));
           if (restoredMessages.length) publish([...restoredMessages, ...messages]);
+          else persist();
         })
         .catch(() => {
           // Corrupt or unavailable storage starts with an empty outbox.
+          restoredDone = true;
+          persist();
         })
     : Promise.resolve());
 
@@ -152,6 +163,14 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
     }
   };
 
+  const startAttempt = (clientId: string) => {
+    const running = attempt(clientId).finally(() => {
+      attempts.delete(clientId);
+    });
+    attempts.set(clientId, running);
+    return running;
+  };
+
   const retryMessage = (clientId: string) => {
     const message = messages.find((item) => item.clientId === clientId);
     if (!isCurrent() || !message || message.localStatus !== 'failed' ||
@@ -161,7 +180,7 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
       error: undefined,
       deliveryUncertain: false,
     });
-    void attempt(clientId);
+    void startAttempt(clientId);
     return true;
   };
 
@@ -197,16 +216,30 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
         localStatus: options.attachment && !input.file_id ? 'uploading' : 'sending',
       };
       publish([...messages, message]);
-      void attempt(clientId);
+      void startAttempt(clientId);
       return clientId;
     },
     retry: retryMessage,
     flush: async () => {
       await restored;
       if (!isCurrent()) return;
-      for (const message of [...messages]) {
-        if (message.localStatus === 'failed') retryMessage(message.clientId);
-      }
+      const conversationIds = new Set(messages
+        .filter((message) => message.localStatus === 'failed')
+        .map((message) => message.conversationId));
+      await Promise.all([...conversationIds].map(async (conversationId) => {
+        const attempted = new Set<string>();
+        while (isCurrent()) {
+          const next = messages.find((message) =>
+            message.conversationId === conversationId &&
+            message.localStatus === 'failed' &&
+            !attempted.has(message.clientId)
+          );
+          if (!next) return;
+          attempted.add(next.clientId);
+          if (!retryMessage(next.clientId)) return;
+          await attempts.get(next.clientId);
+        }
+      }));
     },
     discard: (clientId: string) => {
       const message = messages.find((item) => item.clientId === clientId);
