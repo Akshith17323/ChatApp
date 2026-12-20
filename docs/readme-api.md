@@ -164,9 +164,9 @@ The API module is located in `src/api/`:
 
 - Text and photo sends appear immediately with **Sending** or **Uploading photo** states.
 - Failed messages keep their content and attachments, with manual **Retry** and an **Edit** action for text. Retrying a photo message reuses its uploaded file ID when the upload already succeeded.
-- The outbox survives screen navigation during the signed-in session. It is not persisted across app restarts, and is cleared when signing out or changing servers/accounts.
+- The outbox persists pending messages to `AsyncStorage` per account and server URL, so failed or interrupted sends survive app restarts (`sending`/`uploading` entries restore as failed) and resend automatically when the socket connects or reconnects. Signing out clears stored outbox entries.
 - A confirmed send stays visible until the existing message polling returns its server ID. Fetch errors do not hide pending or failed messages in the chat room.
-- The existing API has no idempotency key. There are no automatic POST retries; a timeout or server error prompts a duplicate-send warning before manual retry.
+- Each send carries a client-generated `client_id`; the server stores it as the message ID and returns the stored message if the same `client_id` is repeated, so reconnect resends and manual retries cannot create duplicates. A timeout or server error still shows a duplicate-send warning before manual retry.
 - Request timeouts cover reading the full response body, not just waiting for headers. Retry/Edit confirmations work on native devices and in the browser.
 - **Settings → Appearance → System / Light / Dark** controls the entire app. The preference is saved locally; System follows device changes.
 - No backend routes, payloads, or authentication contracts have changed.

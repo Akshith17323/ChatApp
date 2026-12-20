@@ -336,6 +336,66 @@ test('does not auto-resend when signed out', { timeout: 2000 }, async () => {
   assert.deepEqual(calls, []);
 });
 
+test('flush resends every failed message in a conversation in order', { timeout: 2000 }, async () => {
+  const memory = memoryStorage();
+  let offline = true;
+  const sent = [];
+  const { store } = fixture({
+    storage: memory.storage,
+    sendMessage: async (payload) => {
+      if (offline) throw new Error('Offline');
+      sent.push(payload);
+      return serverMessage(payload, `server-${sent.length}`);
+    },
+  });
+  const first = store.enqueue(PAYLOAD);
+  await waitForStatus(store, first, 'failed');
+  const second = store.enqueue({ ...PAYLOAD, content: 'Second' });
+  await waitForStatus(store, second, 'failed');
+  assert.equal(store.getSnapshot().length, 2);
+
+  offline = false;
+  await store.flush();
+  await waitForStatus(store, first, 'sent');
+  await waitForStatus(store, second, 'sent');
+  assert.deepEqual(sent.map((payload) => payload.client_id), [first, second]);
+  await tick();
+  assert.deepEqual(memory.peek(), []);
+});
+
+test('keeps stored messages when a new message is queued before restore finishes', { timeout: 2000 }, async () => {
+  const memory = memoryStorage();
+  const offline = fixture({
+    storage: memory.storage,
+    sendMessage: async () => { throw new Error('Offline'); },
+  });
+  const storedId = offline.store.enqueue(PAYLOAD);
+  await waitForStatus(offline.store, storedId, 'failed');
+  await tick();
+  const saved = memory.peek();
+
+  let releaseLoad;
+  const gate = new Promise((resolve) => { releaseLoad = resolve; });
+  const storage = {
+    load: async () => { await gate; return saved; },
+    save: async (messages) => { saved.length = 0; saved.push(...messages); },
+  };
+  const restarted = fixture({
+    storage,
+    sendMessage: async () => { throw new Error('Offline'); },
+  });
+  const newId = restarted.store.enqueue({ ...PAYLOAD, conversation_id: 'chat-2', content: 'New' });
+  await waitForStatus(restarted.store, newId, 'failed');
+  assert.deepEqual(saved.map((message) => message.clientId), [storedId]);
+
+  releaseLoad();
+  await waitForStatus(restarted.store, storedId, 'failed');
+  const ids = [storedId, newId].sort();
+  assert.deepEqual(restarted.store.getSnapshot().map((message) => message.clientId).sort(), ids);
+  await tick();
+  assert.deepEqual(saved.map((message) => message.clientId).sort(), ids);
+});
+
 test('dropped failed messages are removed from storage', { timeout: 2000 }, async () => {
   const memory = memoryStorage();
   const offline = fixture({
