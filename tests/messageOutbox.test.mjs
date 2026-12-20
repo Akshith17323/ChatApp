@@ -46,8 +46,24 @@ function fixture(overrides = {}) {
       overrides.onSent?.(message, payload);
     },
     isCurrent: overrides.isCurrent,
+    storage: overrides.storage,
   });
   return { store, calls };
+}
+
+function memoryStorage() {
+  let saved = [];
+  return {
+    storage: {
+      load: async () => saved,
+      save: async (messages) => { saved = messages; },
+    },
+    peek: () => saved,
+  };
+}
+
+function tick() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function waitForStatus(store, clientId, status) {
@@ -75,7 +91,7 @@ test('retains a sending bubble immediately and blocks rapid duplicate submission
   assert.equal(store.enqueue(PAYLOAD), null);
   assert.equal(store.retry(id), false);
   assert.equal(store.discard(id), false);
-  assert.deepEqual(calls.send, [PAYLOAD]);
+  assert.deepEqual(calls.send, [{ ...PAYLOAD, client_id: id }]);
   request.resolve(serverMessage());
   await waitForStatus(store, id, 'sent');
   assert.equal(store.isSending('chat-1'), false);
@@ -109,7 +125,7 @@ test('preserves failed text without automatic retries and retries the same local
   assert.equal(store.retry(id), true);
   assert.equal(store.retry(id), false);
   assert.equal(store.getSnapshot().length, 1);
-  assert.deepEqual(calls.send, [PAYLOAD, PAYLOAD]);
+  assert.deepEqual(calls.send, [{ ...PAYLOAD, client_id: id }, { ...PAYLOAD, client_id: id }]);
   second.resolve(serverMessage());
   await waitForStatus(store, id, 'sent');
   assert.equal(store.getSnapshot()[0].error, undefined);
@@ -143,7 +159,7 @@ test('retains a failed photo upload and caption, then retries upload and sending
   assert.equal(store.retry(id), true);
   await waitForStatus(store, id, 'sent');
   assert.equal(calls.upload.length, 2);
-  assert.deepEqual(calls.send, [{ ...PAYLOAD, file_id: FILE.id }]);
+  assert.deepEqual(calls.send, [{ ...PAYLOAD, file_id: FILE.id, client_id: id }]);
   assert.equal(store.getSnapshot()[0].attachment, undefined);
 });
 
@@ -205,7 +221,10 @@ test('allows sends in separate conversations without mixing their payloads', { t
   const otherPayload = { conversation_id: 'chat-2', content: 'Another chat' };
   const id2 = store.enqueue(otherPayload);
   assert.notEqual(id1, id2);
-  assert.deepEqual(calls.send, [PAYLOAD, otherPayload]);
+  assert.deepEqual(calls.send, [
+    { ...PAYLOAD, client_id: id1 },
+    { ...otherPayload, client_id: id2 },
+  ]);
   first.resolve(serverMessage());
   second.resolve(serverMessage(otherPayload, 'server-2'));
   await Promise.all([waitForStatus(store, id1, 'sent'), waitForStatus(store, id2, 'sent')]);
@@ -240,4 +259,94 @@ test('failed messages survive unsubscribing and returning to the same session', 
   request.reject(new Error('Offline'));
   await waitForStatus(store, id, 'failed');
   assert.equal(mergeChatMessages([], store.getSnapshot())[0].content, 'Hello');
+});
+
+test('persists failed messages across restart and resends them on reconnect with the same client_id', { timeout: 2000 }, async () => {
+  const memory = memoryStorage();
+  const offline = fixture({
+    storage: memory.storage,
+    sendMessage: async () => { throw new Error('Offline'); },
+  });
+  const id = offline.store.enqueue(PAYLOAD);
+  await waitForStatus(offline.store, id, 'failed');
+  await tick();
+  assert.equal(memory.peek().length, 1);
+  assert.equal(memory.peek()[0].clientId, id);
+
+  const sentPayloads = [];
+  const restarted = fixture({
+    storage: memory.storage,
+    sendMessage: async (payload) => {
+      sentPayloads.push(payload);
+      return serverMessage(payload);
+    },
+  });
+  await waitForStatus(restarted.store, id, 'failed');
+  await restarted.store.flush();
+  await waitForStatus(restarted.store, id, 'sent');
+  assert.deepEqual(sentPayloads, [{ ...PAYLOAD, client_id: id }]);
+  await tick();
+  assert.deepEqual(memory.peek(), []);
+});
+
+test('restores interrupted sending entries as failed and retries them once on flush', { timeout: 2000 }, async () => {
+  const memory = memoryStorage();
+  const first = deferred();
+  const original = fixture({
+    storage: memory.storage,
+    sendMessage: () => first.promise,
+  });
+  const id = original.store.enqueue(PAYLOAD);
+  await tick();
+  assert.equal(memory.peek()[0].localStatus, 'sending');
+
+  const sentPayloads = [];
+  const restarted = fixture({
+    storage: memory.storage,
+    sendMessage: async (payload) => {
+      sentPayloads.push(payload);
+      return serverMessage(payload);
+    },
+  });
+  await waitForStatus(restarted.store, id, 'failed');
+  assert.equal(restarted.store.getSnapshot()[0].deliveryUncertain, true);
+  await Promise.all([restarted.store.flush(), restarted.store.flush()]);
+  await waitForStatus(restarted.store, id, 'sent');
+  assert.equal(sentPayloads.length, 1);
+  assert.equal(sentPayloads[0].client_id, id);
+});
+
+test('does not auto-resend when signed out', { timeout: 2000 }, async () => {
+  const memory = memoryStorage();
+  const offline = fixture({
+    storage: memory.storage,
+    sendMessage: async () => { throw new Error('Offline'); },
+  });
+  const id = offline.store.enqueue(PAYLOAD);
+  await waitForStatus(offline.store, id, 'failed');
+
+  const calls = [];
+  const restarted = fixture({
+    storage: memory.storage,
+    sendMessage: async (payload) => { calls.push(payload); return serverMessage(payload); },
+  });
+  await waitForStatus(restarted.store, id, 'failed');
+  restarted.store.setActive(false);
+  await restarted.store.flush();
+  assert.deepEqual(calls, []);
+});
+
+test('dropped failed messages are removed from storage', { timeout: 2000 }, async () => {
+  const memory = memoryStorage();
+  const offline = fixture({
+    storage: memory.storage,
+    sendMessage: async () => { throw new Error('Offline'); },
+  });
+  const id = offline.store.enqueue(PAYLOAD);
+  await waitForStatus(offline.store, id, 'failed');
+  await tick();
+  assert.equal(memory.peek().length, 1);
+  assert.equal(offline.store.discard(id), true);
+  await tick();
+  assert.deepEqual(memory.peek(), []);
 });

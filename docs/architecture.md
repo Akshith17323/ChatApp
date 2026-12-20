@@ -260,15 +260,17 @@ stateDiagram-v2
     uploading --> failed: Network drop / 5xx error
     sending --> sent: HTTP 201 Created & DB persisted
     sending --> failed: Network timeout / Offline
-    failed --> uploading: User taps Retry (with attachment)
-    failed --> sending: User taps Retry (text or uploaded file)
+    failed --> uploading: Reconnect or user taps Retry (with attachment)
+    failed --> sending: Reconnect or user taps Retry (text or uploaded file)
     sent --> [*]: Acknowledged by server sync
 ```
 
 ### 3.2 Key Resiliency Guarantees
 1. **Instant Optimistic UI**: The message bubble is rendered immediately with a temporary client ID (`local-<timestamp>-<seq>`), showing a clock/spinner icon.
-2. **Atomic Attachment Decoupling**: If a message has an image, the file is uploaded first. If uploading succeeds but sending the message fails, the generated `file_id` is cached in the outbox payload. Tapping "Retry" sends the message without re-uploading the file.
-3. **Merge & Chronological Deduplication**: `mergeChatMessages()` in `src/utils/messageOutbox.ts` merges server messages and outgoing outbox items into a unified sorted sequence using `createdAt` timestamps, eliminating duplicates.
+2. **Atomic Attachment Decoupling**: If a message has an image, the file is uploaded first. If uploading succeeds but sending the message fails, the generated `file_id` is cached in the outbox payload. Retrying sends the message without re-uploading the file.
+3. **Persistent Outbox & Reconnect Sync**: Pending entries are saved to `AsyncStorage` per user and server URL (`src/utils/outboxStorage.ts`). On socket connect/reconnect, `MessageOutboxContext` flushes failed messages. Entries interrupted in `sending`/`uploading` restore as failed on app restart. Sign-out clears stored entries.
+4. **Idempotent Resend**: Each message carries a client-generated `client_id` (`POST /message`), stored as the message ID. A repeated send from the same sender returns the existing message instead of creating a duplicate; a different sender gets `409 Conflict`.
+5. **Merge & Chronological Deduplication**: `mergeChatMessages()` in `src/utils/messageOutbox.ts` merges server messages and outgoing outbox items into a unified sorted sequence using `createdAt` timestamps, eliminating duplicates.
 
 ---
 

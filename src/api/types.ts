@@ -85,6 +85,8 @@ export interface CreateMessagePayload {
   content?: string;
   imageInfo?: string;
   file_id?: string;
+  /** Client-generated idempotency key so a retried send cannot create a duplicate. */
+  client_id?: string;
 }
 
 export interface UploadFilePayload {

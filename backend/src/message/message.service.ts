@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Logger,
   Optional,
@@ -119,6 +120,12 @@ export class MessageService {
 
     const conversation = await this.requireParticipant(dto.conversation_id, senderId);
 
+    // Idempotent retry: a repeated client_id returns the stored message instead of a duplicate.
+    if (dto.client_id) {
+      const existing = await this.prisma.message.findUnique({ where: { id: dto.client_id } });
+      if (existing) return this.replayedMessage(existing, senderId, conversation);
+    }
+
     // An attachment must exist and belong to the sender
     if (dto.file_id) {
       const file = await this.prisma.file.findUnique({
@@ -155,16 +162,27 @@ export class MessageService {
           : { delivered: false, read: false };
     }
 
-    const message = await this.prisma.message.create({
-      data: {
-        content: dto.content ?? null,
-        imageInfo: normalizedImageInfo,
-        senderId,
-        conversationId: dto.conversation_id,
-        status: defaultStatus,
-        fileId: dto.file_id ?? null,
-      },
-    });
+    let message: any;
+    try {
+      message = await this.prisma.message.create({
+        data: {
+          ...(dto.client_id ? { id: dto.client_id } : {}),
+          content: dto.content ?? null,
+          imageInfo: normalizedImageInfo,
+          senderId,
+          conversationId: dto.conversation_id,
+          status: defaultStatus,
+          fileId: dto.file_id ?? null,
+        },
+      });
+    } catch (error: any) {
+      // A concurrent retry may have created the same client_id first.
+      if (dto.client_id && error?.code === 'P2002') {
+        const existing = await this.prisma.message.findUnique({ where: { id: dto.client_id } });
+        if (existing) return this.replayedMessage(existing, senderId, conversation);
+      }
+      throw error;
+    }
     const [response] = await this.withAttachments([message]);
 
     // ─── Interactive Console Logging ──────────────────────────────────────────
@@ -310,6 +328,21 @@ export class MessageService {
     }
 
     return { success: true, id: messageId };
+  }
+
+  private async replayedMessage(message: any, senderId: string, conversation: any) {
+    if (message.senderId !== senderId) {
+      throw new ConflictException('Message ID is already in use');
+    }
+    const [response] = await this.withAttachments([message]);
+    const sender = await this.prisma.user.findUnique({
+      where: { id: senderId },
+      select: { id: true, name: true },
+    });
+    (response as any).senderName = sender?.name ?? `id:${senderId}`;
+    (response as any).conversationName =
+      conversation.type === 'DM' ? null : (conversation.name ?? null);
+    return response;
   }
 
   private async requireParticipant(conversationId: string, userId: string) {

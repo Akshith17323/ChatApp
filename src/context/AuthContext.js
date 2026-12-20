@@ -10,6 +10,7 @@ import {
 import { authApi } from '../api/authApi';
 import { userApi } from '../api/userApi';
 import { secureStorage } from '../utils/secureStorage';
+import { clearOutboxStorage } from '../utils/outboxStorage';
 import { useQueryClient } from '@tanstack/react-query';
 
 const AuthContext = createContext({
@@ -47,6 +48,7 @@ export function AuthProvider({ children }) {
       authApi.logout(refreshToken).catch(() => {});
     }
     await secureStorage.clearRefreshToken();
+    await clearOutboxStorage().catch(() => {});
     setAccessToken(null);
     setTokenState(null);
     setUser(null);

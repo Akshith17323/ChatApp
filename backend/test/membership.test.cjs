@@ -332,6 +332,95 @@ test('message delete: non-existent message returns 404 Not Found', async () => {
   await assert.rejects(service.deleteMessage('msg-nonexistent', ALICE), hasStatus(404));
 });
 
+test('repeated client_id from the same sender returns the stored message without creating a duplicate', async () => {
+  let createCalls = 0;
+  const existing = {
+    id: 'client-1', content: 'Hello', senderId: ALICE, conversationId: CHAT,
+    status: {}, fileId: null, createdAt: new Date(),
+  };
+  const service = makeMessageService({
+    message: {
+      findUnique: async ({ where }) => (where.id === 'client-1' ? existing : null),
+      create: async () => { createCalls += 1; return { id: 'client-1' }; },
+    },
+  });
+
+  const sent = await service.createMessage(
+    { conversation_id: CHAT, content: 'Hello', client_id: 'client-1' },
+    ALICE,
+  );
+  assert.equal(sent.id, 'client-1');
+  assert.equal(sent.senderName, 'Alice');
+  assert.equal(createCalls, 0);
+});
+
+test('first send stores the client_id as the message id', async () => {
+  let storedData = null;
+  const service = makeMessageService({
+    message: {
+      findUnique: async () => null,
+      create: async ({ data }) => {
+        storedData = data;
+        return { id: data.id, ...data };
+      },
+    },
+  });
+
+  const sent = await service.createMessage(
+    { conversation_id: CHAT, content: 'Hello', client_id: 'client-2' },
+    ALICE,
+  );
+  assert.equal(storedData.id, 'client-2');
+  assert.equal(sent.id, 'client-2');
+});
+
+test('another sender cannot reuse a client_id (409 Conflict)', async () => {
+  const service = makeMessageService({
+    message: {
+      findUnique: async ({ where }) => (
+        where.id === 'taken-id'
+          ? { id: 'taken-id', content: 'Mine', senderId: BOB, conversationId: CHAT, status: {} }
+          : null
+      ),
+      create: async () => assert.fail('Should not create a duplicate message'),
+    },
+  });
+
+  await assert.rejects(
+    service.createMessage(
+      { conversation_id: CHAT, content: 'Hijack', client_id: 'taken-id' },
+      ALICE,
+    ),
+    hasStatus(409),
+  );
+});
+
+test('concurrent duplicate create returns the winning message', async () => {
+  let lookups = 0;
+  const existing = {
+    id: 'race-id', content: 'Hello', senderId: ALICE, conversationId: CHAT,
+    status: {}, fileId: null, createdAt: new Date(),
+  };
+  const service = makeMessageService({
+    message: {
+      findUnique: async ({ where }) => {
+        if (where.id !== 'race-id') return null;
+        lookups += 1;
+        return lookups === 1 ? null : existing;
+      },
+      create: async () => {
+        throw Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
+      },
+    },
+  });
+
+  const sent = await service.createMessage(
+    { conversation_id: CHAT, content: 'Hello', client_id: 'race-id' },
+    ALICE,
+  );
+  assert.equal(sent.id, 'race-id');
+});
+
 test('bot service: routes through messageService to broadcast on WebSockets when present', async () => {
   const { BotService } = require('../dist/bot/bot.service');
   let dispatched = null;

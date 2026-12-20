@@ -22,16 +22,22 @@ interface AttachmentOptions {
   localImageUri?: string;
 }
 
+export interface OutboxStorage {
+  load: () => Promise<OutgoingMessage[]>;
+  save: (messages: OutgoingMessage[]) => Promise<void>;
+}
+
 interface OutboxDependencies {
   senderId: string;
   sendMessage: (payload: CreateMessagePayload) => Promise<Message>;
   uploadFile: (payload: UploadFilePayload) => Promise<FileMetadata>;
+  storage?: OutboxStorage;
   isCurrent?: () => boolean;
   onSent?: (message: Message, payload: CreateMessagePayload) => void;
   now?: () => string;
 }
 
-/** Session-local outbox. Local IDs and send states are never sent to the API. */
+/** Outbox persisted across app restarts; local IDs and send states are never sent to the API. */
 export function createMessageOutbox(dependencies: OutboxDependencies) {
   let messages: OutgoingMessage[] = [];
   let active = true;
@@ -39,10 +45,47 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
   const listeners = new Set<() => void>();
   const isCurrent = () => active && (dependencies.isCurrent?.() ?? true);
 
+  const persist = () => {
+    if (!dependencies.storage) return;
+    const pending = messages.filter((message) => message.localStatus !== 'sent');
+    // Storage failure must not break sending; the in-memory outbox still works.
+    void dependencies.storage.save(pending).catch(() => {});
+  };
+
   const publish = (next: OutgoingMessage[]) => {
     messages = next;
+    persist();
     listeners.forEach((listener) => listener());
   };
+
+  const restored = (dependencies.storage
+    ? dependencies.storage.load()
+        .then((saved) => {
+          if (!isCurrent() || !Array.isArray(saved)) return;
+          const currentIds = new Set(messages.map((message) => message.clientId));
+          const restoredMessages = saved
+            .filter((message) =>
+              message && typeof message.clientId === 'string' &&
+              message.conversationId && message.payload &&
+              message.localStatus !== 'sent' && !currentIds.has(message.clientId)
+            )
+            .map((message) => (
+              message.localStatus === 'sending' || message.localStatus === 'uploading'
+                ? {
+                    ...message,
+                    localStatus: 'failed' as const,
+                    // A 'sending' request may have reached the server before the app closed.
+                    deliveryUncertain: message.localStatus === 'sending',
+                    error: message.error || 'Message was interrupted. It will resend automatically.',
+                  }
+                : message
+            ));
+          if (restoredMessages.length) publish([...restoredMessages, ...messages]);
+        })
+        .catch(() => {
+          // Corrupt or unavailable storage starts with an empty outbox.
+        })
+    : Promise.resolve());
 
   const update = (clientId: string, changes: Partial<OutgoingMessage>) => {
     publish(messages.map((message) =>
@@ -109,6 +152,19 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
     }
   };
 
+  const retryMessage = (clientId: string) => {
+    const message = messages.find((item) => item.clientId === clientId);
+    if (!isCurrent() || !message || message.localStatus !== 'failed' ||
+        isSending(message.conversationId)) return false;
+    update(clientId, {
+      localStatus: message.attachment && !message.payload.file_id ? 'uploading' : 'sending',
+      error: undefined,
+      deliveryUncertain: false,
+    });
+    void attempt(clientId);
+    return true;
+  };
+
   return {
     getSnapshot: () => messages,
     subscribe: (listener: () => void) => {
@@ -125,7 +181,7 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
         return null;
       }
       const clientId = `local-${Date.now()}-${sequence++}`;
-      const payload = { ...input, content };
+      const payload = { ...input, content, client_id: clientId };
       const message: OutgoingMessage = {
         id: clientId,
         clientId,
@@ -144,17 +200,13 @@ export function createMessageOutbox(dependencies: OutboxDependencies) {
       void attempt(clientId);
       return clientId;
     },
-    retry: (clientId: string) => {
-      const message = messages.find((item) => item.clientId === clientId);
-      if (!isCurrent() || !message || message.localStatus !== 'failed' ||
-          isSending(message.conversationId)) return false;
-      update(clientId, {
-        localStatus: message.attachment && !message.payload.file_id ? 'uploading' : 'sending',
-        error: undefined,
-        deliveryUncertain: false,
-      });
-      void attempt(clientId);
-      return true;
+    retry: retryMessage,
+    flush: async () => {
+      await restored;
+      if (!isCurrent()) return;
+      for (const message of [...messages]) {
+        if (message.localStatus === 'failed') retryMessage(message.clientId);
+      }
     },
     discard: (clientId: string) => {
       const message = messages.find((item) => item.clientId === clientId);
