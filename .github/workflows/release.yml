@@ -1,0 +1,100 @@
+name: Release Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate version and tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must look like 1.0.0"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/V$VERSION" > /dev/null 2>&1; then
+            echo "::error::Tag V$VERSION already exists"
+            exit 1
+          fi
+
+      - name: Set app version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            const [major, minor, patch] = process.argv[1].split(".").map(Number);
+            app.expo.version = process.argv[1];
+            app.expo.android = {
+              ...app.expo.android,
+              versionCode: major * 10000 + minor * 100 + patch,
+            };
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2) + "\n");
+          ' "$VERSION"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Expo and EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Android APK with EAS
+        id: build
+        run: |
+          eas build --platform android --profile preview --non-interactive --wait --json > build.json
+          ARTIFACT_URL=$(jq -r '.[0].artifacts.applicationArchiveUrl' build.json)
+          if [ -z "$ARTIFACT_URL" ] || [ "$ARTIFACT_URL" = "null" ]; then
+            echo "::error::No APK artifact URL in EAS build output"
+            cat build.json
+            exit 1
+          fi
+          echo "artifact_url=$ARTIFACT_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Download APK
+        env:
+          ARTIFACT_URL: ${{ steps.build.outputs.artifact_url }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          SHA=$(git rev-parse --short=7 HEAD)
+          APP_NAME=$(node -p "require('./app.json').expo.name")
+          ASSET="${APP_NAME}-${VERSION}-${SHA}.apk"
+          curl -fsSL "$ARTIFACT_URL" -o "$ASSET"
+          echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+          echo "COMMIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "V${VERSION}" "$ASSET" \
+            --title "V${VERSION}" \
+            --target "$COMMIT_SHA" \
+            --notes "Built from commit ${COMMIT_SHA}"
