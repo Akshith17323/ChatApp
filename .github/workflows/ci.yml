@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, auth, testing]
+    branches: [main, UI-UX]
   pull_request:
-    branches: [main, auth, testing]
+    branches: [main, UI-UX]
 
 jobs:
   validate:
