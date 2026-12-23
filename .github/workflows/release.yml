@@ -86,7 +86,10 @@ jobs:
           APP_NAME=$(node -p "require('./app.json').expo.name")
           ASSET="${APP_NAME}-${VERSION}-${SHA}.apk"
           curl -fsSL "$ARTIFACT_URL" -o "$ASSET"
+          LATEST_ASSET="${APP_NAME}-latest.apk"
+          cp "$ASSET" "$LATEST_ASSET"
           echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+          echo "LATEST_ASSET=$LATEST_ASSET" >> "$GITHUB_ENV"
           echo "COMMIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Create GitHub Release
@@ -94,7 +97,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
-          gh release create "V${VERSION}" "$ASSET" \
+          gh release create "V${VERSION}" "$ASSET" "$LATEST_ASSET" \
             --title "V${VERSION}" \
             --target "$COMMIT_SHA" \
-            --notes "Built from commit ${COMMIT_SHA}"
+            --latest \
+            --notes "Built from commit ${COMMIT_SHA}
+
+          Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/V${VERSION}/${ASSET}"
