@@ -19,8 +19,8 @@ set the `EXPO_PUBLIC_API_URL` EAS variable. See "Open items" at the end.
 | Branch built | `main` (always checked out explicitly) |
 | Version | Typed by hand in the run form, e.g. `1.0.0` |
 | Release tag / title | `V1.0.0` |
-| APK asset name | `MyApp-1.0.0-<7-char-sha>.apk` (app name + version + commit SHA) |
-| Release notes | Full commit SHA, so any APK can be traced back to the exact code |
+| APK asset name | `MyApp-1.0.0-<7-char-sha>.apk` (app name + version + commit SHA), plus `MyApp-latest.apk` for direct downloads |
+| Release notes | Full commit SHA and a direct download link to the versioned APK |
 | Signing | EAS-managed Android keystore (already exists on the Expo project) |
 | Build service | EAS cloud build (`@akshith_17/MyApp`, project `b8b08ddc-4f42-4562-b4c0-df08c13436cd`) |
 | Public visibility | Repository is public, so releases and assets are public |
@@ -214,7 +214,10 @@ jobs:
           APP_NAME=$(node -p "require('./app.json').expo.name")
           ASSET="${APP_NAME}-${VERSION}-${SHA}.apk"
           curl -fsSL "$ARTIFACT_URL" -o "$ASSET"
+          LATEST_ASSET="${APP_NAME}-latest.apk"
+          cp "$ASSET" "$LATEST_ASSET"
           echo "ASSET=$ASSET" >> "$GITHUB_ENV"
+          echo "LATEST_ASSET=$LATEST_ASSET" >> "$GITHUB_ENV"
           echo "COMMIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Create GitHub Release
@@ -222,10 +225,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
-          gh release create "V${VERSION}" "$ASSET" \
+          gh release create "V${VERSION}" "$ASSET" "$LATEST_ASSET" \
             --title "V${VERSION}" \
             --target "$COMMIT_SHA" \
-            --notes "Built from commit ${COMMIT_SHA}"
+            --latest \
+            --notes "Built from commit ${COMMIT_SHA}
+
+          Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/V${VERSION}/${ASSET}"
 ```
 
 Step-by-step, what a run does:
@@ -237,9 +243,15 @@ Step-by-step, what a run does:
    working tree, so the build picks up this change without a commit.
 4. Logs in to EAS with `EXPO_TOKEN`.
 5. Runs the EAS cloud build and waits for it; reads the APK URL from the JSON output.
-6. Downloads the APK as `MyApp-<version>-<sha7>.apk`.
-7. Creates the GitHub Release `V<version>` pointing at the built commit, with the
-   APK attached and the full SHA in the notes.
+6. Downloads the APK as `MyApp-<version>-<sha7>.apk` and copies it to
+   `MyApp-latest.apk`.
+7. Creates the GitHub Release `V<version>` pointing at the built commit, marked
+   as **Latest**, with both APKs attached and the full SHA plus a direct download
+   link in the notes.
+
+The landing page (`site/index.html`) links its "Download APK" button to
+`https://github.com/Akshith17323/ChatApp/releases/latest/download/MyApp-latest.apk`
+and "All downloads" to `https://github.com/Akshith17323/ChatApp/releases/latest`.
 
 ---
 
@@ -265,9 +277,9 @@ on:
 2. GitHub -> **Actions** -> **Release Android APK** -> **Run workflow**.
 3. Pick branch `main`, type the version (e.g. `1.0.0`), click **Run workflow**.
 4. Wait for the run to finish, then open **Releases**:
-   - tag/title `V1.0.0`
-   - asset `MyApp-1.0.0-<sha7>.apk`
-   - notes with the full commit SHA
+   - tag/title `V1.0.0`, marked **Latest**
+   - assets `MyApp-1.0.0-<sha7>.apk` and `MyApp-latest.apk`
+   - notes with the full commit SHA and a direct download link
 5. Install the APK on an Android device to confirm it opens and talks to the
    backend URL configured in `EXPO_PUBLIC_API_URL`.
 
