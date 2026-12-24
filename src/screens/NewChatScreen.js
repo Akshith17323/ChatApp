@@ -86,7 +86,7 @@ export default function NewChatScreen({ navigation }) {
           });
         },
         onError: (err) => {
-          showScreenAlert('Unable to Message', err.message || 'Could not start conversation.');
+          showScreenAlert('Unable to message', err.message || 'Could not start conversation');
         },
       }
     );
@@ -106,11 +106,11 @@ export default function NewChatScreen({ navigation }) {
 
   const handleCreateGroup = () => {
     if (selectedUserIds.length === 0) {
-      showScreenAlert('Add Recipients', 'Please select at least one person for the group.');
+      showScreenAlert('Add recipients', 'Select at least one person for the group');
       return;
     }
     if (!groupName.trim()) {
-      showScreenAlert('Group Name', 'Please enter a name for this group chat.');
+      showScreenAlert('Group name', 'Enter a name for this group chat');
       return;
     }
 
@@ -130,7 +130,7 @@ export default function NewChatScreen({ navigation }) {
           });
         },
         onError: (err) => {
-          showScreenAlert('Unable to Create Group', err.message || 'Could not create group.');
+          showScreenAlert('Unable to create group', err.message || 'Could not create group');
         },
       }
     );
@@ -419,8 +419,7 @@ const createStyles = (colors) => StyleSheet.create({
     borderRadius: 8,
   },
   createGroupAppleBtnDisabled: {
-    backgroundColor: colors.surfaceMuted,
-    opacity: 0.55,
+    opacity: 0.5,
   },
   createGroupAppleBtnText: {
     color: colors.onPrimary,
@@ -531,7 +530,7 @@ const createStyles = (colors) => StyleSheet.create({
     padding: 32,
   },
   loadingText: {
-    marginTop: 10,
+    marginTop: 12,
     fontSize: 14,
     color: colors.secondaryText,
   },
@@ -545,11 +544,14 @@ const createStyles = (colors) => StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 12,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
   },
   retryBtnText: {
-    color: colors.primary,
-    fontWeight: '600',
+    color: colors.text,
+    fontWeight: '500',
+    fontSize: 14,
   },
   emptyText: {
     fontSize: 15,

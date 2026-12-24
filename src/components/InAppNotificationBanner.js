@@ -61,7 +61,7 @@ export default function InAppNotificationBanner({
 
   const currentNotif = isVisible ? notification : activeNotification;
   if (!currentNotif) return null;
-  const title = currentNotif?.title || 'New Message';
+  const title = currentNotif?.title || 'New message';
   const body = currentNotif?.body || '';
 
   return (

@@ -20,12 +20,12 @@ const SIGN_OUT_MESSAGE = 'You will need to sign in again to use this account.';
 
 function confirmSignOut(onConfirm) {
   if (Platform.OS === 'web') {
-    if (window.confirm(`Sign Out\n\n${SIGN_OUT_MESSAGE}`)) onConfirm();
+    if (window.confirm(`Sign out\n\n${SIGN_OUT_MESSAGE}`)) onConfirm();
     return;
   }
-  Alert.alert('Sign Out', SIGN_OUT_MESSAGE, [
+  Alert.alert('Sign out', SIGN_OUT_MESSAGE, [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Sign Out', style: 'destructive', onPress: onConfirm },
+    { text: 'Sign out', style: 'destructive', onPress: onConfirm },
   ]);
 }
 

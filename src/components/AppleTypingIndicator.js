@@ -4,10 +4,9 @@ import { useAppTheme } from '../context/ThemeContext';
 import { monoFont } from '../theme/typography';
 import AppleAvatar from './AppleAvatar';
 
-export default function AppleTypingIndicator({ userName, colors: propColors, isDark: propIsDark }) {
+export default function AppleTypingIndicator({ userName, colors: propColors }) {
   const theme = useAppTheme();
   const colors = propColors || theme.colors;
-  const isDark = propIsDark !== undefined ? propIsDark : theme.isDark;
   const { reduceMotion } = theme;
   const [isActive, setIsActive] = useState(!AppState.currentState || AppState.currentState === 'active');
 
@@ -62,7 +61,7 @@ export default function AppleTypingIndicator({ userName, colors: propColors, isD
   }, [dot1, dot2, dot3, reduceMotion, isActive]);
 
   const dotColor = colors.mutedText || colors.secondaryText;
-  const bubbleBg = colors.incomingBubble || (isDark ? '#232325' : '#EFEFF1');
+  const bubbleBg = colors.incomingBubble;
 
   return (
     <View
