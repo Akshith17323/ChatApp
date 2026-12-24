@@ -62,7 +62,7 @@ function MessageEntrance({ messageKey, animate, onEntered, style, children }) {
 export default function ChatRoomScreen({ route, navigation }) {
   const { conversationId, title, type, memberCount } = route.params;
   const { user } = useAuth();
-  const { colors, isDark, reduceMotion } = useAppTheme();
+  const { colors, reduceMotion } = useAppTheme();
   const styles = useThemedStyles(createStyles);
   const [inputText, setInputText] = useState('');
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
@@ -443,7 +443,7 @@ export default function ChatRoomScreen({ route, navigation }) {
 
   const handleDeleteMessage = (item) => {
     confirmMessageAction(
-      'Delete Message',
+      'Delete message',
       'Are you sure you want to delete this message? This action cannot be undone.',
       'Delete',
       async () => {
@@ -451,7 +451,7 @@ export default function ChatRoomScreen({ route, navigation }) {
           await messageApi.deleteMessage(item.id);
           refetch();
         } catch (err) {
-          showMessageAlert('Could Not Delete Message', err?.message || 'Failed to delete message.');
+          showMessageAlert('Could not delete message', err?.message || 'Failed to delete message');
         }
       }
     );
@@ -465,9 +465,9 @@ export default function ChatRoomScreen({ route, navigation }) {
     };
     if (message.deliveryUncertain) {
       confirmMessageAction(
-        'Delivery Unconfirmed',
+        'Delivery unconfirmed',
         'The server may have received this message before the connection failed. Retrying could send it again.',
-        'Retry Anyway',
+        'Retry anyway',
         retryMessage
       );
     } else {
@@ -487,7 +487,7 @@ export default function ChatRoomScreen({ route, navigation }) {
       warnings.push('Restore this failed message instead of your current draft?');
     }
     if (warnings.length > 0) {
-      confirmMessageAction('Restore Failed Message?', warnings.join('\n\n'), 'Restore', restore);
+      confirmMessageAction('Restore failed message?', warnings.join('\n\n'), 'Restore', restore);
     } else {
       restore();
     }
@@ -504,14 +504,14 @@ export default function ChatRoomScreen({ route, navigation }) {
 
     Alert.alert(
       'Send image',
-      'Choose photo source:',
+      'Choose photo source',
       [
         {
           text: 'Camera',
           onPress: () => handlePickMedia('camera'),
         },
         {
-          text: 'Photo Library',
+          text: 'Photo library',
           onPress: () => handlePickMedia('library'),
         },
         {
@@ -534,8 +534,8 @@ export default function ChatRoomScreen({ route, navigation }) {
         const cameraPerm = await ImagePicker.requestCameraPermissionsAsync();
         if (!cameraPerm.granted) {
           showMessageAlert(
-            'Camera Access Needed',
-            'Please allow camera access in your settings to take and send photos.'
+            'Camera access needed',
+            'Allow camera access in your settings to take and send photos.'
           );
           return;
         }
@@ -586,7 +586,7 @@ export default function ChatRoomScreen({ route, navigation }) {
       );
       if (clientId && inputRef.current === draft) setComposerText('');
     } catch (err) {
-      showMessageAlert('Photo Unavailable', err?.message || 'Failed to select an image. Your draft has been kept.');
+      showMessageAlert('Photo unavailable', err?.message || 'Failed to select an image. Your draft has been kept.');
     } finally {
       pickerActive.current = false;
       setIsPickingImage(false);
@@ -827,7 +827,7 @@ export default function ChatRoomScreen({ route, navigation }) {
             <Text style={styles.errorTitle}>Could not load messages</Text>
             <Text style={styles.errorMessage}>{error.message}</Text>
             <AnimatedPressable style={styles.retryBtn} onPress={() => refetch()}>
-              <Text style={styles.retryBtnText}>Try Again</Text>
+              <Text style={styles.retryBtnText}>Try again</Text>
             </AnimatedPressable>
           </View>
         ) : (
@@ -897,7 +897,7 @@ export default function ChatRoomScreen({ route, navigation }) {
                 <Text style={styles.emptyChatSubtitle}>
                   {type === 'GROUP'
                     ? `Group conversation with ${memberCount || 'several'} members`
-                    : 'Direct conversation — say hello'}
+                    : 'Direct conversation'}
                 </Text>
               </View>
             )}
@@ -954,7 +954,6 @@ export default function ChatRoomScreen({ route, navigation }) {
             <AppleTypingIndicator
               userName={typingUsers[conversationId]?.userName}
               colors={colors}
-              isDark={isDark}
             />
           </Animated.View>
         )}
@@ -1130,9 +1129,9 @@ const createStyles = (colors) => StyleSheet.create({
     fontSize: 11,
     color: colors.mutedText,
     backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
     overflow: 'hidden',
   },
   groupSenderLabel: {
@@ -1284,7 +1283,7 @@ const createStyles = (colors) => StyleSheet.create({
   messageImage: {
     width: 220,
     height: 220,
-    borderRadius: 12,
+    borderRadius: 8,
     backgroundColor: colors.surfaceMuted,
   },
   captionText: {
@@ -1391,7 +1390,7 @@ const createStyles = (colors) => StyleSheet.create({
   messageActionText: {
     color: colors.primary,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   refreshErrorBanner: {
     backgroundColor: colors.dangerSoft,
@@ -1461,28 +1460,14 @@ const createStyles = (colors) => StyleSheet.create({
   loadOlderButton: {
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 12,
+    borderRadius: 10,
     backgroundColor: colors.surfaceMuted,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.separator,
   },
   loadOlderText: {
     fontSize: 13,
     fontWeight: '500',
     color: colors.primary,
-  },
-  typingIndicatorRow: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  typingDotBubble: {
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  typingText: {
-    fontSize: 12,
-    color: colors.secondaryText,
   },
 });

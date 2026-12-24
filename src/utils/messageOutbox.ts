@@ -37,11 +37,12 @@ interface OutboxDependencies {
   now?: () => string;
 }
 
+let sequence = 0;
+
 /** Outbox persisted across app restarts; local IDs and send states are never sent to the API. */
 export function createMessageOutbox(dependencies: OutboxDependencies) {
   let messages: OutgoingMessage[] = [];
   let active = true;
-  let sequence = 0;
   const listeners = new Set<() => void>();
   const isCurrent = () => active && (dependencies.isCurrent?.() ?? true);
   const attempts = new Map<string, Promise<void>>();

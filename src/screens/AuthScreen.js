@@ -44,7 +44,7 @@ export default function AuthScreen() {
         await register(username.trim(), password);
       }
     } catch (err) {
-      setLocalError(err.message || `${mode === 'signin' ? 'Sign in' : 'Registration'} failed.`);
+      setLocalError(err.message || `${mode === 'signin' ? 'Sign in' : 'Registration'} failed`);
     }
   };
 
