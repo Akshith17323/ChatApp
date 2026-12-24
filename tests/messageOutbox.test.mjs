@@ -396,6 +396,12 @@ test('keeps stored messages when a new message is queued before restore finishes
   assert.deepEqual(saved.map((message) => message.clientId).sort(), ids);
 });
 
+test('assigns distinct client IDs across outboxes created in the same millisecond', () => {
+  const first = fixture({ sendMessage: async () => ({ id: 'srv-1' }) }).store.enqueue(PAYLOAD);
+  const second = fixture({ sendMessage: async () => ({ id: 'srv-2' }) }).store.enqueue(PAYLOAD);
+  assert.notEqual(first, second);
+});
+
 test('dropped failed messages are removed from storage', { timeout: 2000 }, async () => {
   const memory = memoryStorage();
   const offline = fixture({
