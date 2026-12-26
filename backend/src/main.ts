@@ -43,7 +43,7 @@ async function bootstrap() {
       '`Authorization: Basic <base64(UTF-8 username:password)>`\n\n' +
       'The `username` acts as the unique user identifier. ' +
       'The `password` is used for authentication. ' +
-      'If no user exists with that username, one is created automatically.',
+      'Accounts must be registered via /auth/register; Basic auth only authenticates existing users.',
     )
     .setVersion('1.0')
     .addBearerAuth(
