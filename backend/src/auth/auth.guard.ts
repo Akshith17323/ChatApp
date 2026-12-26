@@ -26,7 +26,7 @@ import { IS_PUBLIC_KEY } from './public.decorator';
  *   2) (Legacy) Authorization: Basic <base64(UTF-8 username:password)>
  *
  * For Bearer tokens, validates JWT signature and expiration.
- * For Basic tokens, verifies credentials against user.passwordHash or auto-creates if new.
+ * For Basic tokens, verifies credentials for existing accounts only.
  * Bypasses authentication for endpoints annotated with @Public().
  */
 @Injectable()
@@ -121,21 +121,6 @@ export class AuthGuard implements CanActivate {
     let user = await this.prisma.user.findUnique({
       where: { name: username },
     });
-
-    if (!user) {
-      if ([...password].length < 15) {
-        throw new UnauthorizedException('New accounts need a password of at least 15 characters');
-      }
-      const passwordHash = await hashPassword(password);
-      try {
-        return await this.prisma.user.create({
-          data: { name: username, passwordHash },
-        });
-      } catch (error) {
-        if (error.code !== 'P2002') throw error;
-        user = await this.prisma.user.findUnique({ where: { name: username } });
-      }
-    }
 
     if (!user) throw new UnauthorizedException('Invalid username or password');
     if (user.passwordHash != null) {

@@ -15,7 +15,7 @@ Authorization: Basic <username>:<password>
 > **Important:** The backend `AuthGuard` parses literal plain text (`username:password`) rather than base64.
 - `username`: Unique user identifier (display name).
 - `password`: Secret/phone for the user.
-- **Auto-registration:** If a username does not exist when a request arrives, the server creates the user automatically! If the user exists, the password must match.
+- **Registration:** Accounts must be registered via `POST /auth/register`. Basic auth only authenticates existing users; unknown usernames are rejected.
 
 ---
 

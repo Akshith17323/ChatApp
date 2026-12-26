@@ -55,7 +55,7 @@ Authorization: Basic <username>:<password>
 
 - `username` → unique user identifier (display name)
 - `password` → secret for the user
-- If username is not found, user is **created automatically** on first request
+- Accounts must be created via `POST /auth/register`; unknown usernames are rejected
 - If username exists, password must match
 
 ---

@@ -43,37 +43,22 @@ test('rejects existing accounts with null, empty, or missing credentials (bypass
   }
 });
 
-test('registers new account with salted passwordHash when password is at least 15 characters', async () => {
-  let createdData = null;
-  const guard = new AuthGuard({
-    user: {
-      findUnique: async () => null,
-      create: async ({ data }) => {
-        createdData = data;
-        return { id: ALICE, ...data };
+test('rejects Basic auth for unknown usernames without auto-creating accounts', async () => {
+  for (const header of [
+    'Basic NewUser:long-secure-password-12345',
+    'Basic ShortUser:short',
+  ]) {
+    const guard = new AuthGuard({
+      user: {
+        findUnique: async () => null,
+        create: async () => assert.fail('Basic auth must not auto-create accounts'),
       },
-    },
-  });
+    });
 
-  const ctx = makeContext('Basic NewUser:long-secure-password-12345');
-  const allowed = await guard.canActivate(ctx);
-  assert.equal(allowed, true);
-  assert.equal(ctx.request.user.name, 'NewUser');
-  assert.ok(createdData.passwordHash.startsWith('scrypt$32768$8$3$'));
-  assert.equal(await verifyPassword('long-secure-password-12345', createdData.passwordHash), true);
-});
-
-test('rejects new account registration when password is less than 15 characters', async () => {
-  const guard = new AuthGuard({
-    user: {
-      findUnique: async () => null,
-      create: async () => assert.fail('Should not create user with short password'),
-    },
-  });
-
-  const ctx = makeContext('Basic ShortUser:short');
-  await assert.rejects(guard.canActivate(ctx), hasStatus(401));
-  assert.equal(ctx.request.user, undefined);
+    const ctx = makeContext(header);
+    await assert.rejects(guard.canActivate(ctx), hasStatus(401));
+    assert.equal(ctx.request.user, undefined);
+  }
 });
 
 test('authenticates existing account with valid passwordHash', async () => {

@@ -59,20 +59,32 @@ async function run() {
     const aliceCreds = { user: `alice_${Date.now()}`, pass: 'super-secure-alice-password-123' };
     const bobCreds = { user: `bob_${Date.now()}`, pass: 'super-secure-bob-password-456' };
 
-    console.log('\n--- 2. Testing User Auto-Registration and Profile ---');
+    console.log('\n--- 2. Testing User Registration and Profile ---');
     // Register Alice
+    const registerAlice = await fetch(`${BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: aliceCreds.user, password: aliceCreds.pass }),
+    });
+    assert.equal(registerAlice.status, 201, 'Alice registration failed');
     const resAlice = await fetch(`${BASE_URL}/user/profile`, {
       headers: { Authorization: basicAuth(aliceCreds.user, aliceCreds.pass) },
     });
-    assert.equal(resAlice.status, 200, 'Alice profile fetch / registration failed');
+    assert.equal(resAlice.status, 200, 'Alice profile fetch failed');
     const aliceData = await resAlice.json();
     console.log(`✓ Alice created: ID=${aliceData.id}, Name=${aliceData.name}`);
 
     // Register Bob
+    const registerBob = await fetch(`${BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: bobCreds.user, password: bobCreds.pass }),
+    });
+    assert.equal(registerBob.status, 201, 'Bob registration failed');
     const resBob = await fetch(`${BASE_URL}/user/profile`, {
       headers: { Authorization: basicAuth(bobCreds.user, bobCreds.pass) },
     });
-    assert.equal(resBob.status, 200, 'Bob profile fetch / registration failed');
+    assert.equal(resBob.status, 200, 'Bob profile fetch failed');
     const bobData = await resBob.json();
     console.log(`✓ Bob created: ID=${bobData.id}, Name=${bobData.name}`);
 
