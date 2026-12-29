@@ -6,7 +6,7 @@ import { AuthController } from './auth.controller';
 
 /**
  * AuthModule registers AuthGuard globally via APP_GUARD.
- * Endpoints require Bearer JWT (or legacy Basic) auth unless decorated with @Public().
+ * Endpoints require Bearer JWT auth unless decorated with @Public().
  */
 @Module({
   controllers: [AuthController],

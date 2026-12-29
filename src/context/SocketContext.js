@@ -14,7 +14,7 @@ const SocketContext = createContext({
 });
 
 export function SocketProvider({ children }) {
-  const { accessToken, username, baseUrl, isAuthenticated } = useAuth();
+  const { accessToken, baseUrl, isAuthenticated } = useAuth();
   const [isConnected, setIsConnected] = useState(false);
   const [onlineUserIds, setOnlineUserIds] = useState(new Set());
   const [typingUsers, setTypingUsers] = useState({});
@@ -33,12 +33,12 @@ export function SocketProvider({ children }) {
 
   useEffect(() => {
     const timers = typingTimersRef.current;
-    if (!isAuthenticated || (!accessToken && !username)) {
+    if (!isAuthenticated || !accessToken) {
       disconnectSocket();
       return;
     }
 
-    const socket = connectSocket(baseUrl, { token: accessToken, username });
+    const socket = connectSocket(baseUrl, { token: accessToken });
 
     const handleConnect = () => {
       setIsConnected(true);
@@ -121,7 +121,7 @@ export function SocketProvider({ children }) {
       disconnectSocket();
       setIsConnected(false);
     };
-  }, [isAuthenticated, accessToken, username, baseUrl]);
+  }, [isAuthenticated, accessToken, baseUrl]);
 
   const joinConversation = useCallback((conversationId) => {
     const socket = getSocket();

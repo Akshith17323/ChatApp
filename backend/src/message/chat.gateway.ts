@@ -10,7 +10,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { readBasicCredentials, verifyPassword, matchesLegacyPassword, verifyAccessToken } from '../auth/auth.util';
+import { verifyAccessToken } from '../auth/auth.util';
 import { markMessagesRead } from './message-read';
 
 const wsCorsOrigins = process.env.CORS_ORIGINS
@@ -38,8 +38,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   async handleConnection(client: Socket) {
     try {
-      // 1. Try Bearer JWT authentication
-      const rawToken = client.handshake.auth?.token ||
+      const rawToken =
+        client.handshake.auth?.token ||
         client.handshake.auth?.accessToken ||
         client.handshake.headers?.authorization;
 
@@ -51,59 +51,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           this.registerConnectedUser(client, payload.sub, payload.username);
           return;
         } catch {
-          // Fall through to legacy credential check
+          // Invalid token falls through to disconnect
         }
       }
 
-      let username = client.handshake.auth?.username;
-      let password = client.handshake.auth?.password;
-
-      if (!username && client.handshake.auth?.token) {
-        try {
-          const creds = readBasicCredentials(client.handshake.auth.token);
-          username = creds.username;
-          password = creds.password;
-        } catch {}
-      }
-
-      if (!username && client.handshake.headers?.authorization) {
-        try {
-          const creds = readBasicCredentials(client.handshake.headers.authorization);
-          username = creds.username;
-          password = creds.password;
-        } catch {}
-      }
-
-      if (!username || !password) {
-        this.logger.warn(`Unauthorized WS connection attempt from ${client.id}`);
-        client.disconnect(true);
-        return;
-      }
-
-      const user = await this.prisma.user.findUnique({
-        where: { name: username },
-        select: { id: true, name: true, passwordHash: true, phone: true },
-      });
-
-      if (!user) {
-        client.disconnect(true);
-        return;
-      }
-
-      let valid = false;
-      if (user.passwordHash) {
-        valid = await verifyPassword(password, user.passwordHash);
-      } else if (user.phone) {
-        valid = matchesLegacyPassword(password, user.phone);
-      }
-
-      if (!valid) {
-        client.disconnect(true);
-        return;
-      }
-
-      client.data.user = { id: user.id, name: user.name };
-      this.registerConnectedUser(client, user.id, user.name);
+      this.logger.warn(`Unauthorized WS connection attempt from ${client.id}`);
+      client.disconnect(true);
     } catch (err: any) {
       this.logger.error(`Error in WS handleConnection: ${err?.message || err}`);
       client.disconnect(true);

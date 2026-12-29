@@ -48,15 +48,22 @@ npm run start:dev:bot
 
 ## Authentication
 
-Every request needs:
+Accounts use short-lived JWT access tokens with rotating refresh tokens:
+
+| Method | Path | Intent |
+|--------|------|--------|
+| `POST` | `/auth/register` | Create an account and return `{ user, accessToken, refreshToken }` |
+| `POST` | `/auth/login` | Sign in and return `{ user, accessToken, refreshToken }` |
+| `POST` | `/auth/refresh` | Rotate the refresh token and return a new token pair |
+| `POST` | `/auth/logout` | Revoke the supplied refresh token |
+
+Every protected request needs:
 ```
-Authorization: Basic <username>:<password>
+Authorization: Bearer <accessToken>
 ```
 
-- `username` → unique user identifier (display name)
-- `password` → secret for the user
-- Accounts must be created via `POST /auth/register`; unknown usernames are rejected
-- If username exists, password must match
+- Access tokens expire after 15 minutes; refresh tokens expire after 30 days.
+- Legacy Basic auth is not accepted and returns `401`.
 
 ---
 
@@ -181,7 +188,7 @@ After pulling these changes, run `npm run prisma:generate` (Docker does this on 
 
 The server runs a WebSocket Gateway at `ws://<host>:<port>` with CORS enabled.
 
-- **Authentication:** Send `auth: { username, password }` or `Authorization: Basic ...` on handshake.
+- **Authentication:** Send `auth: { token: <accessToken> }` on handshake (or an `Authorization: Bearer <accessToken>` header).
 - **Presence:** `presence:update` broadcasts `{ userId, isOnline }`.
 - **Rooms:** `room:join` and `room:leave` with `{ conversationId }` (validates participant membership).
 - **Typing:** `typing:start` and `typing:stop` broadcast `{ conversationId, userId, userName, isTyping }`.

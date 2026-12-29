@@ -7,15 +7,16 @@ This React Native Expo application integrates with the NestJS + PostgreSQL Chat 
 
 ## 1. Authentication Scheme
 
-Every protected endpoint requires the `Authorization` header formatted as:
+Protected endpoints require a JWT access token:
 ```http
-Authorization: Basic <username>:<password>
+Authorization: Bearer <accessToken>
 ```
 
-> **Important:** The backend `AuthGuard` parses literal plain text (`username:password`) rather than base64.
-- `username`: Unique user identifier (display name).
-- `password`: Secret/phone for the user.
-- **Registration:** Accounts must be registered via `POST /auth/register`. Basic auth only authenticates existing users; unknown usernames are rejected.
+- **Registration:** `POST /auth/register` with `{ username, password }` creates an account and returns `{ user, accessToken, refreshToken }`.
+- **Login:** `POST /auth/login` with `{ username, password }` returns `{ user, accessToken, refreshToken }`.
+- **Refresh:** `POST /auth/refresh` with `{ refreshToken }` rotates the refresh token and returns fresh tokens. Access tokens expire after 15 minutes; refresh tokens expire after 30 days.
+- **Logout:** `POST /auth/logout` with `{ refreshToken }` revokes the refresh token.
+- Basic auth is no longer accepted; requests using it return `401`.
 
 ---
 
@@ -121,7 +122,7 @@ The backend exposes a WebSocket Gateway on the same port:
 - **Connection Handshake:**
   ```js
   const socket = io(SERVER_URL, {
-    auth: { username: "Alice", password: "SecretPassword123" }
+    auth: { token: accessToken }
   });
   ```
 - **Events Emitted by Server:**
@@ -145,7 +146,7 @@ The backend exposes a WebSocket Gateway on the same port:
 
 The API module is located in `src/api/`:
 - `src/api/types.ts`: Complete TypeScript interfaces for all DTOs and models.
-- `src/api/config.ts`: Base URL configuration, plain text Basic Auth header generation, and typed `apiFetch`.
+- `src/api/config.ts`: Base URL configuration, Bearer auth header generation, and typed `apiFetch` with automatic token refresh.
 - `src/api/socket.ts`: Singleton Socket.io client with reconnection logic.
 - `src/api/userApi.ts`: User endpoints (`getAllUsers`, `getUserProfile`).
 - `src/api/conversationApi.ts`: Conversation endpoints (`getConversations`, `createConversation`, `startDirectMessage`, `createGroup`).

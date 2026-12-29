@@ -19,7 +19,7 @@ export class UserResponseDto {
   id: string;
 
   @ApiProperty({
-    description: 'Display name of the user (from Basic auth username)',
+    description: 'Display name of the user (from the authenticated account)',
     example: 'Ritesh Sharma',
   })
   name: string;

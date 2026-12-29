@@ -8,37 +8,20 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PrismaService } from '../prisma/prisma.service';
-import {
-  hashPassword,
-  matchesLegacyPassword,
-  readBasicCredentials,
-  readBearerToken,
-  verifyAccessToken,
-  verifyPassword,
-} from './auth.util';
+import { readBearerToken, verifyAccessToken } from './auth.util';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
 /**
  * Authentication Guard:
- * Accepts:
- *   1) Authorization: Bearer <jwt-access-token>
- *   2) (Legacy) Authorization: Basic <base64(UTF-8 username:password)>
- *
- * For Bearer tokens, validates JWT signature and expiration.
- * For Basic tokens, verifies credentials for existing accounts only.
+ * Accepts Authorization: Bearer <jwt-access-token> and validates the JWT signature and expiration.
  * Bypasses authentication for endpoints annotated with @Public().
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
   private readonly attempts = new Map<string, { expiresAt: number; requests: number; failures: number }>();
   private nextCleanup = 0;
-  private activeChecks = 0;
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly reflector?: Reflector,
-  ) {}
+  constructor(private readonly reflector?: Reflector) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (this.reflector) {
@@ -80,30 +63,10 @@ export class AuthGuard implements CanActivate {
         throw new UnauthorizedException('Missing Authorization header');
       }
 
-      // 1. Bearer Token (JWT)
-      if (typeof authHeader === 'string' && /^Bearer /i.test(authHeader.trim())) {
-        const token = readBearerToken(authHeader);
-        const payload = verifyAccessToken(token);
-        request.user = { id: payload.sub, name: payload.username };
-        return true;
-      }
-
-      // 2. Legacy Basic Auth (bounded concurrency because scrypt is CPU/memory-heavy)
-      if (typeof authHeader === 'string' && /^Basic /i.test(authHeader.trim())) {
-        if (this.activeChecks >= 4) this.tooManyRequests();
-        this.activeChecks++;
-        try {
-          const { username, password } = readBasicCredentials(authHeader);
-          if (username.toLowerCase() === 'factbot') throw new UnauthorizedException('Invalid username or password');
-          const user = await this.authenticate(username, password);
-          request.user = { id: user.id, name: user.name };
-          return true;
-        } finally {
-          this.activeChecks--;
-        }
-      }
-
-      throw new UnauthorizedException('Unsupported Authorization scheme');
+      const token = readBearerToken(authHeader);
+      const payload = verifyAccessToken(token);
+      request.user = { id: payload.sub, name: payload.username };
+      return true;
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         attempt.failures++;
@@ -115,37 +78,5 @@ export class AuthGuard implements CanActivate {
 
   private tooManyRequests(): never {
     throw new HttpException('Too many authentication attempts. Please try again in a minute.', HttpStatus.TOO_MANY_REQUESTS);
-  }
-
-  private async authenticate(username: string, password: string) {
-    let user = await this.prisma.user.findUnique({
-      where: { name: username },
-    });
-
-    if (!user) throw new UnauthorizedException('Invalid username or password');
-    if (user.passwordHash != null) {
-      if (!await verifyPassword(password, user.passwordHash)) throw new UnauthorizedException('Invalid username or password');
-      return user;
-    }
-    if (!user.phone || !matchesLegacyPassword(password, user.phone)) {
-      throw new UnauthorizedException('Invalid username or password');
-    }
-
-    const passwordHash = await hashPassword(password);
-    const migrated = await this.prisma.user.updateMany({
-      where: {
-        id: user.id,
-        phone: user.phone,
-        passwordHash: null,
-      },
-      data: { passwordHash, phone: null },
-    });
-    if (migrated.count !== 1) {
-      user = await this.prisma.user.findUnique({ where: { id: user.id } });
-      if (!user?.passwordHash || !await verifyPassword(password, user.passwordHash)) {
-        throw new UnauthorizedException('Invalid username or password');
-      }
-    }
-    return user;
   }
 }

@@ -13,14 +13,14 @@ function makeGateway() {
   return { gateway, emitted };
 }
 
-function makeClient(id, token) {
+function makeClient(id, auth) {
   const joined = [];
   const clientEmitted = [];
   let disconnected = false;
   return {
     client: {
       id,
-      handshake: { auth: token ? { token } : {}, headers: {} },
+      handshake: { auth: typeof auth === 'string' ? { token: auth } : auth, headers: {} },
       data: {},
       join: (room) => joined.push(room),
       emit: (event, payload) => clientEmitted.push({ event, payload }),
@@ -77,6 +77,35 @@ test('ChatGateway disconnects a client with an expired or invalid JWT', async ()
     assert.deepEqual(joined, []);
     assert.deepEqual(clientEmitted, []);
   }
+
+  assert.deepEqual(gateway.getOnlineUserIds(), []);
+  assert.deepEqual(emitted, []);
+});
+
+test('ChatGateway disconnects clients that send legacy Basic credentials', async () => {
+  const { gateway, emitted } = makeGateway();
+  const basicHeader = 'Basic ' + Buffer.from('Alice:secret-password').toString('base64');
+  const attempts = [
+    { username: 'Alice', password: 'secret-password' },
+    { token: basicHeader },
+  ];
+
+  for (const auth of attempts) {
+    const { client, joined, clientEmitted, isDisconnected } = makeClient('sock-basic', auth);
+    await gateway.handleConnection(client);
+
+    assert.equal(isDisconnected(), true);
+    assert.equal(client.data.user, undefined);
+    assert.deepEqual(joined, []);
+    assert.deepEqual(clientEmitted, []);
+  }
+
+  const { client, joined, isDisconnected } = makeClient('sock-basic-header', {});
+  client.handshake.headers = { authorization: basicHeader };
+  await gateway.handleConnection(client);
+  assert.equal(isDisconnected(), true);
+  assert.equal(client.data.user, undefined);
+  assert.deepEqual(joined, []);
 
   assert.deepEqual(gateway.getOnlineUserIds(), []);
   assert.deepEqual(emitted, []);

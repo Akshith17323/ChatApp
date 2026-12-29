@@ -2,12 +2,10 @@ import { io, Socket } from 'socket.io-client';
 
 let socketInstance: Socket | null = null;
 let currentBaseUrl: string | null = null;
-let currentUsername: string | null = null;
+let currentToken: string | null = null;
 
 export interface SocketAuth {
   token?: string;
-  username?: string;
-  password?: string;
 }
 
 /**
@@ -16,12 +14,12 @@ export interface SocketAuth {
 export function connectSocket(baseUrl: string, auth: SocketAuth): Socket {
   const cleanUrl = baseUrl.replace(/\/+$/, '');
 
-  // Avoid connection flapping if already connected with identical host & credentials
+  // Avoid connection flapping if already connected with identical host & token
   if (
     socketInstance &&
     socketInstance.connected &&
     currentBaseUrl === cleanUrl &&
-    (currentUsername === (auth.token || auth.username))
+    currentToken === (auth.token || null)
   ) {
     return socketInstance;
   }
@@ -32,13 +30,11 @@ export function connectSocket(baseUrl: string, auth: SocketAuth): Socket {
   }
 
   currentBaseUrl = cleanUrl;
-  currentUsername = auth.token || auth.username || null;
+  currentToken = auth.token || null;
 
   socketInstance = io(cleanUrl, {
     auth: {
       token: auth.token,
-      username: auth.username,
-      password: auth.password,
     },
     transports: ['websocket', 'polling'],
     autoConnect: true,
@@ -66,5 +62,5 @@ export function disconnectSocket(): void {
     socketInstance = null;
   }
   currentBaseUrl = null;
-  currentUsername = null;
+  currentToken = null;
 }

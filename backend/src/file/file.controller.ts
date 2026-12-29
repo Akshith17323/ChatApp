@@ -14,7 +14,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { MAX_UPLOAD_MB } from '../common/base64.util';
 
 @ApiTags('files')
-@ApiSecurity('basic-auth')
+@ApiSecurity('bearer-auth')
 @Controller('file')
 export class FileController {
   constructor(private readonly fileService: FileService) {}

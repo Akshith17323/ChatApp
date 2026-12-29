@@ -15,7 +15,7 @@ import {
 import { CurrentUser } from '../auth/current-user.decorator';
 
 @ApiTags('conversations')
-@ApiSecurity('basic-auth')
+@ApiSecurity('bearer-auth')
 @Controller('conversation')
 export class ConversationController {
   constructor(private readonly conversationService: ConversationService) {}

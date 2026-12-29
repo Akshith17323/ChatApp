@@ -2,7 +2,7 @@ import { HttpException, HttpStatus, UnauthorizedException } from '@nestjs/common
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import * as jwt from 'jsonwebtoken';
 
-// OWASP's 32 MiB scrypt profile keeps per-request Basic authentication bounded.
+// OWASP's 32 MiB scrypt profile keeps password hashing bounded.
 const SCRYPT = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const HASH_PREFIX = 'scrypt$32768$8$3';
 
@@ -101,30 +101,4 @@ export function readBearerToken(header: unknown): string {
     throw new UnauthorizedException('Authorization header must use Bearer scheme');
   }
   return match[1].trim();
-}
-
-/**
- * Legacy Basic credential parser maintained for backward compatibility during migration.
- */
-export function readBasicCredentials(header: unknown) {
-  const invalid = () => new UnauthorizedException('Invalid username or password');
-  if (typeof header !== 'string' || header.length > 4096) throw invalid();
-  const match = /^Basic (.+)$/i.exec(header);
-  if (!match) throw invalid();
-
-  let credentials = match[1];
-  if (!credentials.includes(':')) {
-    const bytes = Buffer.from(credentials, 'base64');
-    credentials = bytes.toString('utf8');
-    if (bytes.toString('base64') !== match[1] || !Buffer.from(credentials).equals(bytes)) throw invalid();
-  }
-
-  const colon = credentials.indexOf(':');
-  const username = credentials.slice(0, colon).trim();
-  const password = credentials.slice(colon + 1);
-  if (colon < 1 || !username || /[\u0000-\u001f\u007f]/.test(username) ||
-      username.length > 128 || !password.trim() || Buffer.byteLength(password) > 1024) {
-    throw invalid();
-  }
-  return { username, password };
 }

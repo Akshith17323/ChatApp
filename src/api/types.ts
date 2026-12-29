@@ -103,6 +103,4 @@ export interface GetMessagesParams {
 
 export interface ApiConfig {
   baseUrl: string;
-  username?: string;
-  password?: string;
 }

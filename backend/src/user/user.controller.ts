@@ -5,7 +5,7 @@ import { GetUserProfileDto, UpdatePushTokenDto, UserResponseDto } from './dto/us
 import { CurrentUser } from '../auth/current-user.decorator';
 
 @ApiTags('users')
-@ApiSecurity('basic-auth')
+@ApiSecurity('bearer-auth')
 @Controller('user')
 export class UserController {
   constructor(private readonly userService: UserService) {}
