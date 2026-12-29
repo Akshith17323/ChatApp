@@ -58,17 +58,10 @@ sequenceDiagram
     autonumber
     actor User as Mobile App (Client)
     participant Gateway as ChatGateway (NestJS)
-    participant Prisma as Prisma / PostgreSQL
 
-    User->>Gateway: WS Handshake (auth: { username, password })
-    Gateway->>Gateway: Parse credentials (auth object, Bearer, or Basic header)
-    alt Missing Credentials
-        Gateway-->>User: client.disconnect(true)
-    end
-    Gateway->>Prisma: user.findUnique({ name: username })
-    Prisma-->>Gateway: User Record with passwordHash / phone
-    Gateway->>Gateway: Verify password against passwordHash
-    alt Invalid Password
+    User->>Gateway: WS Handshake (auth: { token: accessToken })
+    Gateway->>Gateway: Verify JWT signature and expiration
+    alt Missing or invalid token
         Gateway-->>User: client.disconnect(true)
     end
     Gateway->>Gateway: Register in activeUsers Map
@@ -82,44 +75,25 @@ sequenceDiagram
 #### Code Implementation: `backend/src/message/chat.gateway.ts`
 ```typescript
 async handleConnection(client: Socket) {
-  let username = client.handshake.auth?.username;
-  let password = client.handshake.auth?.password;
-  // Fallbacks: reads from auth.token or handshake headers if needed...
-  
-  const user = await this.prisma.user.findUnique({
-    where: { name: username },
-    select: { id: true, name: true, passwordHash: true, phone: true },
-  });
+  const rawToken =
+    client.handshake.auth?.token ||
+    client.handshake.auth?.accessToken ||
+    client.handshake.headers?.authorization;
 
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
-    client.disconnect(true);
-    return;
+  if (rawToken && typeof rawToken === 'string') {
+    const token = rawToken.startsWith('Bearer ') ? rawToken.slice(7).trim() : rawToken.trim();
+    try {
+      const payload = verifyAccessToken(token);
+      client.data.user = { id: payload.sub, name: payload.username };
+      this.registerConnectedUser(client, payload.sub, payload.username);
+      return;
+    } catch {
+      // Invalid token falls through to disconnect
+    }
   }
 
-  client.data.user = { id: user.id, name: user.name };
-
-  // Track multi-device active sockets per user
-  let sockets = this.activeUsers.get(user.id);
-  const isFirstConnection = !sockets || sockets.size === 0;
-  if (!sockets) {
-    sockets = new Set();
-    this.activeUsers.set(user.id, sockets);
-  }
-  sockets.add(client.id);
-
-  // Join personal room for conversation list & notification fan-out
-  client.join(`user:${user.id}`);
-
-  // Broadcast presence change to all clients
-  if (isFirstConnection) {
-    this.server.emit('presence:update', { userId: user.id, isOnline: true });
-  }
-
-  // Acknowledge connection and hydrate online users list
-  client.emit('connected', {
-    userId: user.id,
-    onlineUserIds: Array.from(this.activeUsers.keys()),
-  });
+  this.logger.warn(`Unauthorized WS connection attempt from ${client.id}`);
+  client.disconnect(true);
 }
 ```
 
@@ -313,7 +287,7 @@ The application avoids default React Native UI controls in favor of a cohesive A
 ChatApp_React_Native/
 ├── backend/                         # Complete NestJS Server
 │   ├── src/
-│   │   ├── auth/                    # Basic Auth Guards & validation
+│   │   ├── auth/                    # JWT auth guard, register/login/refresh
 │   │   ├── bot/                     # FactBot simulated human intelligence
 │   │   ├── conversation/            # Conversation membership & room logic
 │   │   ├── file/                    # File upload & download endpoints
@@ -332,7 +306,7 @@ ChatApp_React_Native/
 │   │   ├── AppleTypingIndicator.js  # Bouncing 3-dot typing bubble
 │   │   └── InAppNotificationBanner.js # Animated drop-down banner
 │   ├── context/
-│   │   ├── AuthContext.js           # Multi-user login & credential storage
+│   │   ├── AuthContext.js           # JWT session state & token storage
 │   │   ├── SocketContext.js         # Real-time WebSocket subscriptions
 │   │   ├── NotificationContext.js   # Local & in-app alerts
 │   │   ├── MessageOutboxContext.js  # Offline sending queue

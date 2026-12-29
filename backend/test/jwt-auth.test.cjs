@@ -142,8 +142,7 @@ test('AuthService rotates refresh tokens on refresh', async () => {
 });
 
 test('AuthGuard allows valid Bearer token and rejects invalid token', async () => {
-  const prisma = makeMockPrisma();
-  const guard = new AuthGuard(prisma);
+  const guard = new AuthGuard();
 
   const validToken = signAccessToken({ sub: ALICE_ID, username: 'Alice' });
   const req = {
@@ -236,9 +235,8 @@ test('AuthService logout revokes refresh token', async () => {
 });
 
 test('AuthGuard allows @Public() routes without Authorization header', async () => {
-  const prisma = makeMockPrisma();
   const reflector = { getAllAndOverride: () => true };
-  const guard = new AuthGuard(prisma, reflector);
+  const guard = new AuthGuard(reflector);
 
   const ctx = {
     getHandler: () => () => {},

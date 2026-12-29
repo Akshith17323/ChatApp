@@ -39,11 +39,9 @@ async function bootstrap() {
     .setTitle('Chat App API')
     .setDescription(
       'NestJS Chat Backend — Users, Conversations, and Messages with cursor-based pagination.\n\n' +
-      '**Authentication**: All endpoints require an `Authorization` header in the format:\n\n' +
-      '`Authorization: Basic <base64(UTF-8 username:password)>`\n\n' +
-      'The `username` acts as the unique user identifier. ' +
-      'The `password` is used for authentication. ' +
-      'Accounts must be registered via /auth/register; Basic auth only authenticates existing users.',
+      '**Authentication**: All protected endpoints require a Bearer JWT header:\n\n' +
+      '`Authorization: Bearer <accessToken>`\n\n' +
+      'Get tokens from `POST /auth/register` or `POST /auth/login`, and rotate them with `POST /auth/refresh`.',
     )
     .setVersion('1.0')
     .addBearerAuth(
@@ -54,14 +52,6 @@ async function bootstrap() {
         description: 'Standard JWT Bearer token obtained from /auth/login or /auth/register',
       },
       'bearer-auth',
-    )
-    .addBasicAuth(
-      {
-        type: 'http',
-        scheme: 'basic',
-        description: 'Standard Basic authentication; passwords are case-sensitive and are not trimmed. HTTPS is required in production.',
-      },
-      'basic-auth',
     )
     .addTag('users', 'User profile operations')
     .addTag('conversations', 'Conversation management')

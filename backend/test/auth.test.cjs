@@ -1,14 +1,16 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const jwt = require('jsonwebtoken');
 const { AuthGuard } = require('../dist/auth/auth.guard');
-const { hashPassword, verifyPassword } = require('../dist/auth/auth.util');
+const { signAccessToken } = require('../dist/auth/auth.util');
 
 const ALICE = '64b8f9e2c4a3b12d4e5f6789';
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-chat-app-jwt-secret-key-change-in-prod';
 const hasStatus = (status) => (error) => error.getStatus?.() === status;
 
-function makeContext(header = 'Basic Alice:secret-password-12345', ip = '127.0.0.1') {
+function makeContext(header, ip = '127.0.0.1') {
   const request = {
-    headers: { authorization: header },
+    headers: header === undefined ? {} : { authorization: header },
     ip,
     method: 'GET',
     path: '/user/profile',
@@ -29,118 +31,58 @@ function makeContext(header = 'Basic Alice:secret-password-12345', ip = '127.0.0
   };
 }
 
-test('rejects existing accounts with null, empty, or missing credentials (bypass prevention)', async () => {
-  for (const phone of [null, '', undefined]) {
-    const guard = new AuthGuard({
-      user: {
-        findUnique: async () => ({ id: ALICE, name: 'Alice', phone, passwordHash: null }),
-        create: async () => assert.fail('Login must not replace a missing credential with auto-registration'),
-      },
-    });
-    const ctx = makeContext();
-    await assert.rejects(guard.canActivate(ctx), hasStatus(401));
-    assert.equal(ctx.request.user, undefined);
-  }
-});
-
-test('rejects Basic auth for unknown usernames without auto-creating accounts', async () => {
+test('rejects legacy Basic auth without authenticating any account', async () => {
+  const guard = new AuthGuard();
   for (const header of [
+    'Basic ' + Buffer.from('NewUser:long-secure-password-12345').toString('base64'),
+    'Basic ' + Buffer.from('Alice:correct-horse-battery-staple').toString('base64'),
     'Basic NewUser:long-secure-password-12345',
-    'Basic ShortUser:short',
   ]) {
-    const guard = new AuthGuard({
-      user: {
-        findUnique: async () => null,
-        create: async () => assert.fail('Basic auth must not auto-create accounts'),
-      },
-    });
-
     const ctx = makeContext(header);
     await assert.rejects(guard.canActivate(ctx), hasStatus(401));
     assert.equal(ctx.request.user, undefined);
+    assert.equal(ctx.headers['WWW-Authenticate'], 'Bearer realm="ChatApp", charset="UTF-8"');
   }
 });
 
-test('authenticates existing account with valid passwordHash', async () => {
-  const hash = await hashPassword('correct-horse-battery-staple');
-  const guard = new AuthGuard({
-    user: {
-      findUnique: async () => ({ id: ALICE, name: 'Alice', passwordHash: hash, phone: null }),
-    },
-  });
+test('rejects requests with no Authorization header', async () => {
+  const guard = new AuthGuard();
+  const ctx = makeContext();
+  await assert.rejects(guard.canActivate(ctx), hasStatus(401));
+  assert.equal(ctx.request.user, undefined);
+});
 
-  const ctx = makeContext('Basic Alice:correct-horse-battery-staple');
-  const allowed = await guard.canActivate(ctx);
-  assert.equal(allowed, true);
+test('accepts a valid Bearer JWT and sets the authenticated user', async () => {
+  const guard = new AuthGuard();
+  const token = signAccessToken({ sub: ALICE, username: 'Alice' });
+  const ctx = makeContext(`Bearer ${token}`);
+
+  assert.equal(await guard.canActivate(ctx), true);
   assert.deepEqual(ctx.request.user, { id: ALICE, name: 'Alice' });
+  assert.equal(ctx.headers['Cache-Control'], 'no-store');
 });
 
-test('rejects existing account when password does not match passwordHash', async () => {
-  const hash = await hashPassword('correct-horse-battery-staple');
-  const guard = new AuthGuard({
-    user: {
-      findUnique: async () => ({ id: ALICE, name: 'Alice', passwordHash: hash, phone: null }),
-    },
-  });
+test('rejects invalid and expired Bearer tokens', async () => {
+  const guard = new AuthGuard();
+  const expired = jwt.sign({ sub: ALICE, username: 'Alice' }, JWT_SECRET, { expiresIn: -10 });
 
-  const ctx = makeContext('Basic Alice:wrong-password-attempt');
-  await assert.rejects(guard.canActivate(ctx), hasStatus(401));
-  assert.equal(ctx.request.user, undefined);
-});
-
-test('migrates legacy account with plaintext phone password on successful login', async () => {
-  let updatedData = null;
-  const legacyPassword = 'legacy-phone-secret';
-  const guard = new AuthGuard({
-    user: {
-      findUnique: async () => ({ id: ALICE, name: 'Alice', phone: legacyPassword, passwordHash: null }),
-      updateMany: async ({ data }) => {
-        updatedData = data;
-        return { count: 1 };
-      },
-    },
-  });
-
-  const ctx = makeContext(`Basic Alice:${legacyPassword}`);
-  const allowed = await guard.canActivate(ctx);
-  assert.equal(allowed, true);
-  assert.equal(ctx.request.user.name, 'Alice');
-  assert.equal(updatedData.phone, null);
-  assert.ok(updatedData.passwordHash.startsWith('scrypt$32768$8$3$'));
-  assert.equal(await verifyPassword(legacyPassword, updatedData.passwordHash), true);
-});
-
-test('blocks any login attempt as FactBot', async () => {
-  const guard = new AuthGuard({
-    user: {
-      findUnique: async () => assert.fail('Should not query DB for FactBot login'),
-    },
-  });
-
-  const ctx = makeContext('Basic FactBot:any-password');
-  await assert.rejects(guard.canActivate(ctx), hasStatus(401));
-  assert.equal(ctx.request.user, undefined);
+  for (const token of ['not-a-jwt', expired]) {
+    const ctx = makeContext(`Bearer ${token}`);
+    await assert.rejects(guard.canActivate(ctx), hasStatus(401));
+    assert.equal(ctx.request.user, undefined);
+  }
 });
 
 test('rate limits IP after 10 consecutive failures', async () => {
-  const hash = await hashPassword('secret-valid-pass');
-  const guard = new AuthGuard({
-    user: {
-      findUnique: async () => ({ id: ALICE, name: 'Alice', passwordHash: hash, phone: null }),
-    },
-  });
-
-  const testIp = '192.168.1.100';
-  for (let i = 0; i < 9; i++) {
-    const ctx = makeContext('Basic Alice:wrong-pass', testIp);
+  const guard = new AuthGuard();
+  const ip = '192.168.1.100';
+  for (let i = 0; i < 10; i++) {
+    const ctx = makeContext('Bearer invalid.jwt.token', ip);
     await assert.rejects(guard.canActivate(ctx), hasStatus(401));
   }
 
-  // 10th failure
-  const ctx10 = makeContext('Basic Alice:wrong-pass', testIp);
-  await assert.rejects(guard.canActivate(ctx10), hasStatus(401));
-
-  // 11th attempt is rate-limited with 429 even if password is correct
-  const ctx11 = makeContext('Basic Alice:secret-valid-pass', testIp);
+  // 11th attempt is rate-limited with 429 even if the token is valid
+  const validToken = signAccessToken({ sub: ALICE, username: 'Alice' });
+  const ctx11 = makeContext(`Bearer ${validToken}`, ip);
   await assert.rejects(guard.canActivate(ctx11), hasStatus(429));
 });

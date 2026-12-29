@@ -19,7 +19,7 @@ import {
 import { CurrentUser } from '../auth/current-user.decorator';
 
 @ApiTags('messages')
-@ApiSecurity('basic-auth')
+@ApiSecurity('bearer-auth')
 @Controller('message')
 export class MessageController {
   constructor(private readonly messageService: MessageService) {}
@@ -83,7 +83,7 @@ export class MessageController {
     summary: 'Send a message',
     description:
       'Creates a new message in the specified conversation. ' +
-      'Only participants can send. The sender is identified from the Basic Authorization header — ' +
+      'Only participants can send. The sender is identified from the authenticated Bearer token — ' +
       'no sender_id needed in the body. ' +
       'Send text via `content`, an image via `imageInfo` (Base64 data URI), or both. ' +
       'At least one of `content` or `imageInfo` must be provided. ' +

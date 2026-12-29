@@ -10,8 +10,42 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-function basicAuth(username, password) {
+function bearerToken(token) {
+  return `Bearer ${token}`;
+}
+
+function legacyBasicAuth(username, password) {
   return 'Basic ' + Buffer.from(`${username}:${password}`).toString('base64');
+}
+
+async function registerUser(username, password) {
+  const res = await fetch(`${BASE_URL}/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  assert.equal(res.status, 201, `${username} registration failed`);
+  return res.json();
+}
+
+async function loginUser(username, password) {
+  const res = await fetch(`${BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  assert.equal(res.status, 200, `${username} login failed`);
+  return res.json();
+}
+
+async function refreshSession(refreshToken) {
+  const res = await fetch(`${BASE_URL}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  });
+  assert.equal(res.status, 200, 'Token refresh failed');
+  return res.json();
 }
 
 async function waitForServer(url, timeoutMs = 15000) {
@@ -59,30 +93,33 @@ async function run() {
     const aliceCreds = { user: `alice_${Date.now()}`, pass: 'super-secure-alice-password-123' };
     const bobCreds = { user: `bob_${Date.now()}`, pass: 'super-secure-bob-password-456' };
 
-    console.log('\n--- 2. Testing User Registration and Profile ---');
-    // Register Alice
-    const registerAlice = await fetch(`${BASE_URL}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: aliceCreds.user, password: aliceCreds.pass }),
-    });
-    assert.equal(registerAlice.status, 201, 'Alice registration failed');
+    console.log('\n--- 2. Testing User Registration, Login, Refresh, and Profile ---');
+    // Register Alice, sign in, and rotate tokens
+    await registerUser(aliceCreds.user, aliceCreds.pass);
+    const aliceLogin = await loginUser(aliceCreds.user, aliceCreds.pass);
+    const aliceSession = await refreshSession(aliceLogin.refreshToken);
+    const aliceToken = aliceSession.accessToken;
+    console.log('✓ Alice registered, logged in, and refreshed JWT tokens.');
+
     const resAlice = await fetch(`${BASE_URL}/user/profile`, {
-      headers: { Authorization: basicAuth(aliceCreds.user, aliceCreds.pass) },
+      headers: { Authorization: bearerToken(aliceToken) },
     });
     assert.equal(resAlice.status, 200, 'Alice profile fetch failed');
     const aliceData = await resAlice.json();
-    console.log(`✓ Alice created: ID=${aliceData.id}, Name=${aliceData.name}`);
+    console.log(`✓ Alice profile loaded: ID=${aliceData.id}, Name=${aliceData.name}`);
+
+    // Legacy Basic auth must be rejected
+    const legacyRes = await fetch(`${BASE_URL}/user/profile`, {
+      headers: { Authorization: legacyBasicAuth(aliceCreds.user, aliceCreds.pass) },
+    });
+    assert.equal(legacyRes.status, 401, 'Legacy Basic auth must be rejected');
+    console.log('✓ Legacy Basic auth was rejected with 401.');
 
     // Register Bob
-    const registerBob = await fetch(`${BASE_URL}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: bobCreds.user, password: bobCreds.pass }),
-    });
-    assert.equal(registerBob.status, 201, 'Bob registration failed');
+    const bobReg = await registerUser(bobCreds.user, bobCreds.pass);
+    const bobToken = bobReg.accessToken;
     const resBob = await fetch(`${BASE_URL}/user/profile`, {
-      headers: { Authorization: basicAuth(bobCreds.user, bobCreds.pass) },
+      headers: { Authorization: bearerToken(bobToken) },
     });
     assert.equal(resBob.status, 200, 'Bob profile fetch failed');
     const bobData = await resBob.json();
@@ -90,11 +127,11 @@ async function run() {
 
     console.log('\n--- 3. Testing WebSocket Real-Time Connection for Alice & Bob ---');
     const aliceSocket = io(BASE_URL, {
-      auth: { username: aliceCreds.user, password: aliceCreds.pass },
+      auth: { token: aliceToken },
       transports: ['websocket'],
     });
     const bobSocket = io(BASE_URL, {
-      auth: { username: bobCreds.user, password: bobCreds.pass },
+      auth: { token: bobToken },
       transports: ['websocket'],
     });
 
@@ -108,14 +145,14 @@ async function run() {
         bobSocket.on('connect_error', reject);
       }),
     ]);
-    console.log('✓ Both Alice & Bob connected to Socket.IO gateway with authentication.');
+    console.log('✓ Both Alice & Bob connected to Socket.IO gateway with JWT authentication.');
 
     console.log('\n--- 4. Testing Conversation (DM) Creation ---');
     const convRes = await fetch(`${BASE_URL}/conversation`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: basicAuth(aliceCreds.user, aliceCreds.pass),
+        Authorization: bearerToken(aliceToken),
       },
       body: JSON.stringify({
         type: 'DM',
@@ -155,7 +192,7 @@ async function run() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: basicAuth(aliceCreds.user, aliceCreds.pass),
+        Authorization: bearerToken(aliceToken),
       },
       body: JSON.stringify({
         conversation_id: conv.id,
@@ -172,7 +209,7 @@ async function run() {
 
     console.log('\n--- 7. Testing Message Retrieval and Pagination ---');
     const getMsgsRes = await fetch(`${BASE_URL}/message?conversation_id=${conv.id}`, {
-      headers: { Authorization: basicAuth(bobCreds.user, bobCreds.pass) },
+      headers: { Authorization: bearerToken(bobToken) },
     });
     assert.equal(getMsgsRes.status, 200, 'Fetching messages failed');
     const history = await getMsgsRes.json();
@@ -186,7 +223,7 @@ async function run() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: basicAuth(aliceCreds.user, aliceCreds.pass),
+        Authorization: bearerToken(aliceToken),
       },
       body: JSON.stringify({
         file_name: 'dot.png',
@@ -202,7 +239,7 @@ async function run() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: basicAuth(aliceCreds.user, aliceCreds.pass),
+        Authorization: bearerToken(aliceToken),
       },
       body: JSON.stringify({
         conversation_id: conv.id,
@@ -215,7 +252,7 @@ async function run() {
 
     // Bob downloads the file shared in the conversation
     const downloadRes = await fetch(`${BASE_URL}/file/${uploadedFile.id}`, {
-      headers: { Authorization: basicAuth(bobCreds.user, bobCreds.pass) },
+      headers: { Authorization: bearerToken(bobToken) },
     });
     assert.equal(downloadRes.status, 200, 'Bob failed to download shared file');
     const downloadedData = await downloadRes.json();
@@ -231,7 +268,7 @@ async function run() {
 
     const delRes = await fetch(`${BASE_URL}/message/${sentMsg.id}`, {
       method: 'DELETE',
-      headers: { Authorization: basicAuth(aliceCreds.user, aliceCreds.pass) },
+      headers: { Authorization: bearerToken(aliceToken) },
     });
     assert.equal(delRes.status, 200, 'Message deletion failed');
     const delData = await delRes.json();

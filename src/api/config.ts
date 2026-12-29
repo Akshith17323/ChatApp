@@ -12,8 +12,6 @@ export const DEFAULT_BASE_URL =
 
 let currentConfig: ApiConfig = {
   baseUrl: DEFAULT_BASE_URL,
-  username: '',
-  password: '',
 };
 
 let currentAccessToken: string | null = null;
@@ -51,23 +49,10 @@ export function setOnTokenRefresh(callback: ((token: string) => void) | null) {
 }
 
 /**
- * Returns Bearer Authorization header when an access token is set.
- * Retains legacy Basic header support for gradual migration and existing tests.
+ * Returns the Bearer Authorization header when an access token is set.
  */
 export function getAuthHeader(): string | null {
-  if (currentAccessToken) {
-    return `Bearer ${currentAccessToken}`;
-  }
-  if (currentConfig.username && currentConfig.password) {
-    const credentials = `${currentConfig.username}:${currentConfig.password}`;
-    const encoded = btoa(
-      String.fromCodePoint(
-        ...new TextEncoder().encode(credentials),
-      ),
-    );
-    return `Basic ${encoded}`;
-  }
-  return null;
+  return currentAccessToken ? `Bearer ${currentAccessToken}` : null;
 }
 
 export interface RequestOptions extends RequestInit {

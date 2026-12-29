@@ -12,8 +12,6 @@ test('connectSocket sets auth token and disconnectSocket clears the singleton', 
   assert.equal(getSocket(), socket);
   assert.deepEqual(socket.auth, {
     token: 'token-1',
-    username: undefined,
-    password: undefined,
   });
 
   disconnectSocket();
