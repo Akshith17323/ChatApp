@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, useThemedStyles } from '../../context/ThemeContext';
-import { formatFileSize } from '../../utils/chatMessageFormat';
+import {
+  formatFileSize,
+  getLoadedImageSize,
+  getMessageImageSize,
+} from '../../utils/chatMessageFormat';
 import { monoFont } from '../../theme/typography';
 import AnimatedPressable from '../AnimatedPressable';
 
@@ -25,6 +29,33 @@ export default function MessageBubble({
 }) {
   const { colors } = useAppTheme();
   const styles = useThemedStyles(createStyles);
+
+  // Decoded size of the photo, so the bubble can match its aspect ratio.
+  // This component instance belongs to one message, so the size is kept when
+  // the same photo's source changes (local file → server URL) to avoid a jump.
+  const [naturalSize, setNaturalSize] = useState(null);
+
+  const imageSource = useMemo(() => ({
+    uri: imageUri,
+    headers:
+      authHeader && imageUri?.startsWith(`${baseUrl}/`)
+        ? { Authorization: authHeader }
+        : undefined,
+  }), [imageUri, authHeader, baseUrl]);
+
+  const handleImageLoad = useCallback((event) => {
+    const loaded = getLoadedImageSize(event);
+    if (!loaded) return;
+    // Keep the same object when nothing changed, so the bubble does not re-render
+    // (and possibly re-request the image) after every load event.
+    setNaturalSize((previous) =>
+      previous && previous.width === loaded.width && previous.height === loaded.height
+        ? previous
+        : loaded
+    );
+  }, []);
+
+  const imageSize = getMessageImageSize(naturalSize?.width, naturalSize?.height);
 
   return (
     <View
@@ -53,15 +84,13 @@ export default function MessageBubble({
             accessibilityLabel={`View photo from ${senderName}`}
           >
             <Image
-              source={{
-                uri: imageUri,
-                headers:
-                  authHeader && imageUri.startsWith(`${baseUrl}/`)
-                    ? { Authorization: authHeader }
-                    : undefined,
-              }}
-              style={styles.messageImage}
+              source={imageSource}
+              style={[
+                styles.messageImage,
+                { width: imageSize.width, height: imageSize.height },
+              ]}
               resizeMode="cover"
+              onLoad={handleImageLoad}
             />
           </AnimatedPressable>
         )}
@@ -180,8 +209,6 @@ const createStyles = (colors) => StyleSheet.create({
     paddingBottom: 8,
   },
   messageImage: {
-    width: 220,
-    height: 220,
     borderRadius: 8,
     backgroundColor: colors.surfaceMuted,
   },

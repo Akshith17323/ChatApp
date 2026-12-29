@@ -3,8 +3,12 @@ import test from 'node:test';
 import {
   formatFileSize,
   formatMessageTime,
+  getLoadedImageSize,
+  getMessageImageSize,
   getMessageImageUri,
   getOutgoingStatus,
+  MESSAGE_IMAGE_MAX_HEIGHT,
+  MESSAGE_IMAGE_MAX_WIDTH,
 } from '../src/utils/chatMessageFormat.ts';
 
 test('formatFileSize formats bytes, KB, and MB and skips empty values', () => {
@@ -57,6 +61,44 @@ test('getMessageImageUri picks the right attachment source', () => {
     `${baseUrl}/file/f1/download`
   );
   assert.equal(getMessageImageUri({}, base), null);
+});
+
+test('getMessageImageSize keeps the aspect ratio inside the message box', () => {
+  const max = { width: MESSAGE_IMAGE_MAX_WIDTH, height: MESSAGE_IMAGE_MAX_HEIGHT };
+
+  // Landscape photo is limited by the width.
+  assert.deepEqual(getMessageImageSize(1200, 600), { width: max.width, height: max.width / 2 });
+  // Portrait screenshot is limited by the height.
+  assert.deepEqual(getMessageImageSize(1080, 2340), { width: 129, height: max.height });
+  // A square stays square.
+  assert.deepEqual(getMessageImageSize(500, 500), { width: max.width, height: max.width });
+  // Small images are not stretched past their own size.
+  assert.deepEqual(getMessageImageSize(100, 50), { width: 100, height: 50 });
+  // Unknown size (before the image loads) is a square placeholder.
+  assert.deepEqual(getMessageImageSize(), { width: max.width, height: max.width });
+  assert.deepEqual(getMessageImageSize(0, 0), { width: max.width, height: max.width });
+  assert.deepEqual(getMessageImageSize(NaN, 10), { width: max.width, height: max.width });
+  assert.deepEqual(getMessageImageSize(-4, -3), { width: max.width, height: max.width });
+});
+
+test('getLoadedImageSize reads the size from native and web load events', () => {
+  // iOS / Android: event.nativeEvent.source
+  assert.deepEqual(
+    getLoadedImageSize({ nativeEvent: { source: { width: 800, height: 600 } } }),
+    { width: 800, height: 600 }
+  );
+  // Web (react-native-web): the DOM load event's target is the <img>
+  assert.deepEqual(
+    getLoadedImageSize({ nativeEvent: { target: { naturalWidth: 640, naturalHeight: 480 } } }),
+    { width: 640, height: 480 }
+  );
+  assert.equal(getLoadedImageSize(), null);
+  assert.equal(getLoadedImageSize({}), null);
+  assert.equal(getLoadedImageSize({ nativeEvent: { source: { width: 0, height: 0 } } }), null);
+  assert.equal(
+    getLoadedImageSize({ nativeEvent: { source: { width: undefined, height: undefined } } }),
+    null
+  );
 });
 
 test('getOutgoingStatus only shows status for settled own messages', () => {
