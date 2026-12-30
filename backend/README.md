@@ -16,25 +16,30 @@ NestJS + Prisma + PostgreSQL + Swagger
 ## Quick Start (Docker)
 
 ```bash
-# 1. Copy env
+# 1. Copy env and set POSTGRES_PASSWORD in backend/.env
 cp .env.example .env
 
-# 2. Start everything (PostgreSQL + API)
+# 2. Start everything (PostgreSQL + API); keep this terminal open
 npm run docker:up
 
-# With FactBot simulation enabled
-npm run docker:up:bot
+# 3. In a second terminal, create the tables (first run only; the project has no migrations folder)
+docker compose exec api npx prisma db push
+
+# With FactBot simulation enabled (stop the stack first)
+BOT_MODE=true npm run docker:up
 ```
 
 API → `http://localhost:3000`  
 Docs → `http://localhost:3000/docs`
+
+The API binds `0.0.0.0` and Compose publishes port `3000`, so other devices on the same network can reach it at `http://<your-computer-LAN-IP>:3000`. Point the app at it from **Settings → Server URL** (or set `EXPO_PUBLIC_API_URL` at app build time).
 
 ---
 
 ## Local Dev (without Docker)
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # set DATABASE_URL to a local PostgreSQL database
 npm install
 npm run prisma:generate
 npm run prisma:push
