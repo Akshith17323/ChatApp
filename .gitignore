@@ -68,5 +68,6 @@ google-services.json
 
 .env
 .env.*
+!.env.example
 
 

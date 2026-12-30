@@ -11,6 +11,8 @@ import { authApi } from '../api/authApi';
 import { userApi } from '../api/userApi';
 import { secureStorage } from '../utils/secureStorage';
 import { clearOutboxStorage } from '../utils/outboxStorage';
+import { normalizeServerUrl, INVALID_SERVER_URL_MESSAGE } from '../utils/serverUrl';
+import { loadServerUrl, saveServerUrl } from '../utils/serverUrlStorage';
 import { useQueryClient } from '@tanstack/react-query';
 
 const AuthContext = createContext({
@@ -25,7 +27,7 @@ const AuthContext = createContext({
   login: async (_username, _password) => {},
   register: async (_username, _password) => {},
   logout: () => {},
-  setServerUrl: (_url) => {},
+  setServerUrl: async (_url) => ({ ok: true }),
 });
 
 export function AuthProvider({ children }) {
@@ -75,6 +77,12 @@ export function AuthProvider({ children }) {
     let isMounted = true;
     async function restoreSession() {
       try {
+        const storedServerUrl = await loadServerUrl();
+        if (storedServerUrl) {
+          setApiConfig({ baseUrl: storedServerUrl });
+          if (isMounted) setBaseUrlState(storedServerUrl);
+        }
+
         const storedRefreshToken = await secureStorage.getRefreshToken();
         if (!storedRefreshToken) {
           if (isMounted) setIsInitializing(false);
@@ -114,11 +122,21 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const setServerUrl = (url) => {
-    const cleanUrl = url.replace(/\/+$/, '');
+  const setServerUrl = useCallback(async (url) => {
+    const cleanUrl = normalizeServerUrl(url);
+    if (!cleanUrl) {
+      return { ok: false, error: INVALID_SERVER_URL_MESSAGE };
+    }
+    if (cleanUrl === baseUrl) {
+      return { ok: true };
+    }
+    // Sign out against the old server before pointing the app at the new one.
+    await logout();
     setApiConfig({ baseUrl: cleanUrl });
     setBaseUrlState(cleanUrl);
-  };
+    await saveServerUrl(cleanUrl).catch(() => {});
+    return { ok: true };
+  }, [baseUrl, logout]);
 
   const login = async (uName, pWord) => {
     const attemptId = ++authAttemptRef.current;

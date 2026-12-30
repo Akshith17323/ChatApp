@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   Alert,
   Platform,
@@ -13,6 +14,8 @@ import { useAuth } from '../context/AuthContext';
 import { useAppTheme, useThemedStyles } from '../context/ThemeContext';
 import AppleAvatar from '../components/AppleAvatar';
 import AnimatedPressable from '../components/AnimatedPressable';
+import { confirmMessageAction } from '../utils/dialogs';
+import { INVALID_SERVER_URL_MESSAGE, normalizeServerUrl } from '../utils/serverUrl';
 import { motion } from '../theme/motion';
 import { monoFont } from '../theme/typography';
 
@@ -38,7 +41,57 @@ const APPEARANCE_OPTIONS = [
 export default function SettingsScreen() {
   const { colors, themeMode, setThemeMode, storageError } = useAppTheme();
   const styles = useThemedStyles(createStyles);
-  const { user, username, baseUrl, logout } = useAuth();
+  const { user, username, baseUrl, logout, setServerUrl } = useAuth();
+  const [editingServer, setEditingServer] = useState(false);
+  const [serverDraft, setServerDraft] = useState(baseUrl);
+  const [serverError, setServerError] = useState('');
+  const [savingServer, setSavingServer] = useState(false);
+
+  const openServerEditor = () => {
+    setServerDraft(baseUrl);
+    setServerError('');
+    setEditingServer(true);
+  };
+
+  const closeServerEditor = () => {
+    setEditingServer(false);
+    setServerError('');
+    setServerDraft(baseUrl);
+  };
+
+  const applyServerUrl = async (cleanUrl) => {
+    setSavingServer(true);
+    const result = await setServerUrl(cleanUrl);
+    setSavingServer(false);
+    if (result?.ok) {
+      setEditingServer(false);
+      setServerError('');
+    } else {
+      setServerError(result?.error || INVALID_SERVER_URL_MESSAGE);
+    }
+  };
+
+  const handleSaveServer = () => {
+    const cleanUrl = normalizeServerUrl(serverDraft);
+    if (!cleanUrl) {
+      setServerError(INVALID_SERVER_URL_MESSAGE);
+      return;
+    }
+    if (cleanUrl === baseUrl) {
+      closeServerEditor();
+      return;
+    }
+    if (user?.id) {
+      confirmMessageAction(
+        'Switch server?',
+        'Changing the server signs you out of this account on this device.',
+        'Switch',
+        () => { void applyServerUrl(cleanUrl); }
+      );
+      return;
+    }
+    void applyServerUrl(cleanUrl);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -103,10 +156,66 @@ export default function SettingsScreen() {
         {/* Server Configuration Section */}
         <Text style={styles.sectionHeader}>Server</Text>
         <View style={styles.groupedCard}>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Server URL</Text>
-            <Text style={styles.infoValue} numberOfLines={1}>{baseUrl}</Text>
-          </View>
+          {editingServer ? (
+            <View style={styles.serverEditor}>
+              <Text style={styles.infoLabel}>Server URL</Text>
+              <TextInput
+                style={styles.serverInput}
+                value={serverDraft}
+                onChangeText={(text) => {
+                  setServerDraft(text);
+                  if (serverError) setServerError('');
+                }}
+                placeholder="http://192.168.1.10:3000"
+                placeholderTextColor={colors.placeholder}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                returnKeyType="done"
+                onSubmitEditing={handleSaveServer}
+                editable={!savingServer}
+                accessibilityLabel="Server URL"
+              />
+              <Text style={styles.serverNote}>
+                Changing the server signs you out. Saved on this device.
+              </Text>
+              {serverError ? <Text style={styles.serverError}>{serverError}</Text> : null}
+              <View style={styles.serverActions}>
+                <AnimatedPressable
+                  style={styles.serverButton}
+                  onPress={closeServerEditor}
+                  disabled={savingServer}
+                  activeOpacity={0.6}
+                  accessibilityLabel="Cancel"
+                >
+                  <Text style={styles.serverCancelText}>Cancel</Text>
+                </AnimatedPressable>
+                <AnimatedPressable
+                  style={[styles.serverButton, styles.serverSaveButton]}
+                  onPress={handleSaveServer}
+                  disabled={savingServer}
+                  activeOpacity={0.6}
+                  accessibilityLabel="Save server URL"
+                >
+                  <Text style={styles.serverSaveText}>
+                    {savingServer ? 'Saving...' : 'Save'}
+                  </Text>
+                </AnimatedPressable>
+              </View>
+            </View>
+          ) : (
+            <AnimatedPressable
+              style={styles.infoRow}
+              onPress={openServerEditor}
+              activeOpacity={0.6}
+              accessibilityLabel="Server URL"
+              accessibilityHint="Opens the server address editor"
+            >
+              <Text style={styles.infoLabel}>Server URL</Text>
+              <Text style={styles.infoValue} numberOfLines={1}>{baseUrl}</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.mutedText} />
+            </AnimatedPressable>
+          )}
         </View>
 
         {/* Account Section */}
@@ -252,5 +361,55 @@ const createStyles = (colors) => StyleSheet.create({
     color: colors.mutedText,
     marginHorizontal: 16,
     marginTop: 8,
+  },
+  serverEditor: {
+    padding: 16,
+    gap: 8,
+  },
+  serverInput: {
+    backgroundColor: colors.input,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    fontFamily: monoFont,
+    color: colors.text,
+  },
+  serverNote: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.mutedText,
+  },
+  serverError: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.danger,
+  },
+  serverActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 4,
+  },
+  serverButton: {
+    minHeight: 44,
+    minWidth: 88,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  serverSaveButton: {
+    backgroundColor: colors.outgoingBubble,
+  },
+  serverCancelText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: colors.secondaryText,
+  },
+  serverSaveText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: colors.onPrimary,
   },
 });

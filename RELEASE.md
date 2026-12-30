@@ -61,7 +61,8 @@ environment.
 | `GOOGLE_SERVICES_JSON` | file | secret | The local `google-services.json` (project `chatapp-2ffd5`) |
 
 `GOOGLE_SERVICES_JSON` is already created on the Expo project for the `preview`
-environment (2026-12-22). `EXPO_PUBLIC_API_URL` is not set yet.
+environment (2026-12-22). `EXPO_PUBLIC_API_URL` is not set yet; users can also
+set the server address in the app from **Settings → Server URL**.
 
 Create them (run from the repo root; requires `eas login`):
 
@@ -281,7 +282,8 @@ on:
    - assets `MyApp-1.0.0-<sha7>.apk` and `MyApp-latest.apk`
    - notes with the full commit SHA and a direct download link
 5. Install the APK on an Android device to confirm it opens and talks to the
-   backend URL configured in `EXPO_PUBLIC_API_URL`.
+   backend URL configured in `EXPO_PUBLIC_API_URL` (or set it in the app from
+   **Settings → Server URL**).
 
 Expected failures and their causes:
 
@@ -290,7 +292,7 @@ Expected failures and their causes:
 | `google-services.json is missing` | `GOOGLE_SERVICES_JSON` EAS variable missing or `app.config.js` not added |
 | `EXPO_TOKEN` / auth error | GitHub secret missing or expired |
 | `Tag V... already exists` | Version already released; pick a new version |
-| APK opens but cannot reach the server | `EXPO_PUBLIC_API_URL` wrong or unset (falls back to `localhost:3000`) |
+| APK opens but cannot reach the server | `EXPO_PUBLIC_API_URL` wrong or unset (falls back to `localhost:3000`); set the right address in **Settings → Server URL** |
 
 ---
 
@@ -299,6 +301,7 @@ Expected failures and their causes:
 - Add the `EXPO_TOKEN` GitHub secret (`gh secret set EXPO_TOKEN`); required
   before the first workflow run.
 - Production `EXPO_PUBLIC_API_URL` value is not decided yet. If the backend is
-  not deployed, skip that EAS variable for now (APK will use localhost).
+  not deployed, skip that EAS variable for now (APK will use localhost until
+  the server URL is set in **Settings → Server URL**).
 - The first test run needs the workflow file on `main` (already merged) and the
   `EXPO_TOKEN` secret set.

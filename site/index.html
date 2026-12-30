@@ -2,13 +2,14 @@
 <!--
   Landing page for the chat app.
 
-  To go live, swap these three things:
-    1. The three <img src="screenshots/..."> sources in the Screenshots section.
-    2. The DOWNLOAD links in the Downloads section (GitHub Releases recommended).
-    3. APP_URL below once the web build is deployed at /app/.
+  Links currently point at the repository, local run steps, and the release
+  guide because no web build or APK has been published yet. When they exist:
+    1. Add real screenshots under site/screenshots/ and restore the screenshot
+       section (chat-list.png, chat-room.png, dark-mode.png).
+    2. Point the Web and Android cards at the hosted app / latest APK.
+    3. Replace "Run locally" links with the live demo URL.
 
-  The web app is served from /app/ on the same domain so there is no CORS
-  configuration to do. Build it with:
+  To host the web app on the same domain at /app/, build it with:
     npx expo export --platform web --output-dir dist
   after setting "experiments": { "baseUrl": "/app" } in app.json.
 -->
@@ -333,60 +334,6 @@
         color: var(--text-muted);
       }
 
-      /* ---------- screenshots ---------- */
-
-      .screens {
-        background: var(--bg-alt);
-        border-top: 1px solid var(--separator);
-        border-bottom: 1px solid var(--separator);
-        padding: 64px 0;
-      }
-
-      .phones {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 24px;
-        align-items: start;
-        justify-items: center;
-        max-width: 800px;
-        margin: 0 auto;
-      }
-
-      .phone {
-        width: 100%;
-        max-width: 240px;
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: var(--radius-panel);
-        padding: 8px;
-      }
-
-      .phone .screen {
-        border-radius: var(--radius-control);
-        overflow: hidden;
-        aspect-ratio: 9 / 17.5;
-        background: var(--bg-alt);
-        display: grid;
-        place-items: center;
-      }
-
-      .phone img {
-        grid-area: 1 / 1;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-      }
-
-      .phone .placeholder {
-        grid-area: 1 / 1;
-        color: var(--text-muted);
-        font-size: 12px;
-        text-align: center;
-        padding: 16px;
-        line-height: 1.4;
-      }
-
       /* ---------- features ---------- */
 
       section.features { padding: 72px 0; }
@@ -497,8 +444,6 @@
 
       @media (max-width: 900px) {
         .hero-grid { grid-template-columns: 1fr; gap: 36px; }
-        .phones { grid-template-columns: 1fr; max-width: 260px; }
-        .phones .phone:not(:first-child) { display: none; }
         .grid { grid-template-columns: 1fr 1fr; }
         .cards { grid-template-columns: 1fr 1fr; }
       }
@@ -533,7 +478,7 @@
         <span class="brand">Chat</span>
         <a class="link" href="#features">Features</a>
         <a class="link" href="#downloads">Download</a>
-        <a class="link primary" href="APP_URL">Open in browser</a>
+        <a class="link primary" href="https://github.com/Akshith17323/ChatApp">GitHub</a>
       </div>
     </nav>
 
@@ -546,8 +491,8 @@
             locally when offline and sync when your connection returns.
           </p>
           <div class="actions">
-            <a class="btn btn-primary" href="#downloads">Download app</a>
-            <a class="btn btn-secondary" href="APP_URL">Open in browser</a>
+            <a class="btn btn-primary" href="#downloads">Get the app</a>
+            <a class="btn btn-secondary" href="https://github.com/Akshith17323/ChatApp#quick-start">Run locally</a>
           </div>
         </div>
 
@@ -581,31 +526,6 @@
       </div>
     </header>
 
-    <div class="screens">
-      <div class="wrap">
-        <div class="phones">
-          <div class="phone">
-            <div class="screen">
-              <img src="screenshots/chat-list.png" alt="Chat list" loading="lazy" onerror="this.remove()" />
-              <span class="placeholder mono">chat-list.png</span>
-            </div>
-          </div>
-          <div class="phone">
-            <div class="screen">
-              <img src="screenshots/chat-room.png" alt="Chat room" loading="lazy" onerror="this.remove()" />
-              <span class="placeholder mono">chat-room.png</span>
-            </div>
-          </div>
-          <div class="phone">
-            <div class="screen">
-              <img src="screenshots/dark-mode.png" alt="Dark mode" loading="lazy" onerror="this.remove()" />
-              <span class="placeholder mono">dark-mode.png</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <section class="features" id="features">
       <div class="wrap">
         <h2>Built for predictable delivery</h2>
@@ -638,6 +558,14 @@
             <h3>Light and dark mode</h3>
             <p>Follows your system preference or locks to the theme you choose.</p>
           </div>
+          <div class="feature">
+            <h3>Group chats</h3>
+            <p>Create direct or group conversations and keep every thread in one list.</p>
+          </div>
+          <div class="feature">
+            <h3>Bring your own server</h3>
+            <p>Point the app at any backend URL from Settings. Saved on your device, no rebuild needed.</p>
+          </div>
         </div>
       </div>
     </section>
@@ -645,25 +573,25 @@
     <section class="downloads" id="downloads">
       <div class="wrap">
         <h2>Get the app</h2>
-        <p class="section-lede">Same conversations across web and Android</p>
+        <p class="section-lede">Run locally, self-host the backend, or build an Android APK</p>
 
         <div class="cards">
           <div class="card">
             <h3>Web</h3>
-            <p>Runs in any modern browser with nothing to install.</p>
-            <a class="btn btn-primary" href="APP_URL">Open web app</a>
+            <p>Runs in any modern browser with Expo and connects to a local or hosted backend.</p>
+            <a class="btn btn-primary" href="https://github.com/Akshith17323/ChatApp#quick-start">Run locally</a>
           </div>
 
           <div class="card">
             <h3>Android</h3>
-            <p>Direct APK download for Android 8 and later.</p>
-            <a class="btn btn-primary" href="https://github.com/Akshith17323/ChatApp/releases/latest/download/MyApp-latest.apk">Download APK</a>
+            <p>Build an APK with the included GitHub Actions release workflow.</p>
+            <a class="btn btn-primary" href="https://github.com/Akshith17323/ChatApp/blob/main/RELEASE.md">Release guide</a>
           </div>
 
           <div class="card">
-            <h3>Desktop</h3>
-            <p>Standalone window for macOS and Windows.</p>
-            <a class="btn btn-primary" href="DESKTOP_RELEASE_URL">Download</a>
+            <h3>Self-host</h3>
+            <p>Start the NestJS API and PostgreSQL with Docker, then set the server URL in the app.</p>
+            <a class="btn btn-primary" href="https://github.com/Akshith17323/ChatApp/blob/main/backend/README.md">Backend setup</a>
           </div>
 
           <div class="card disabled">
@@ -679,7 +607,8 @@
       <footer>
         <span class="mono">&copy; 2026 Chat</span>
         <span>
-          <a href="https://github.com/Akshith17323/ChatApp/releases/latest">All releases</a>
+          <a href="https://github.com/Akshith17323/ChatApp">Source</a> ·
+          <a href="https://github.com/Akshith17323/ChatApp/releases">Releases</a>
         </span>
       </footer>
     </div>
