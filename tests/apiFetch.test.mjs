@@ -241,3 +241,65 @@ test('skipAuth omits Authorization header and bypasses 401 refresh loop', async 
   );
   assert.equal(refreshCalled, false);
 });
+
+test('times out a stalled refresh without wiping the stored refresh token', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await secureStorage.setRefreshToken('keep-me-offline');
+  let authFailedCount = 0;
+  setOnAuthFailure(() => {
+    authFailedCount++;
+  });
+
+  t.mock.method(globalThis, 'fetch', (url, { signal }) => {
+    if (url === 'https://chat.test/auth/refresh') {
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+      });
+    }
+    return Promise.resolve(
+      new Response(JSON.stringify({ message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+  });
+
+  const rejected = assert.rejects(apiFetch('/conversation', { timeoutMs: 50 }), (err) => err.status === 401);
+  await Promise.resolve();
+  await Promise.resolve();
+  t.mock.timers.tick(50);
+  await rejected;
+
+  assert.equal(authFailedCount, 0);
+  assert.equal(await secureStorage.getRefreshToken(), 'keep-me-offline');
+});
+
+test('gives the 401 retry its own fresh AbortController', async (t) => {
+  await secureStorage.setRefreshToken('valid-refresh-token');
+  const signals = [];
+
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://chat.test/auth/refresh') {
+      return new Response(
+        JSON.stringify({ accessToken: 'new-token', refreshToken: 'new-refresh' }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    signals.push(options.signal);
+    if (signals.length === 1) {
+      return new Response(JSON.stringify({ message: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  const result = await apiFetch('/conversation');
+  assert.deepEqual(result, { ok: true });
+  assert.equal(signals.length, 2);
+  assert.notEqual(signals[0], signals[1]);
+});

@@ -10,6 +10,7 @@ import { messageApi } from './messageApi';
 import {
   User,
   CreateConversationPayload,
+  MessageSearchResult,
   PaginatedMessagesResponse,
 } from './types';
 import { getAuthHeader } from './config';
@@ -20,6 +21,7 @@ export const QUERY_KEYS = {
   conversations: ['conversations'] as const,
   messages: (conversationId: string, cursor?: string) =>
     ['messages', conversationId, cursor ?? 'latest'] as const,
+  messageSearch: (query: string) => ['messageSearch', query] as const,
 };
 
 /**
@@ -89,5 +91,19 @@ export function useMessages(
       }),
     enabled: isEnabled,
     refetchInterval: options?.refetchInterval ?? 3000,
+  });
+}
+
+/**
+ * Search message content across conversations the user participates in.
+ */
+export function useMessageSearch(query: string) {
+  const hasAuth = !!getAuthHeader();
+  const trimmed = query.trim();
+
+  return useQuery<MessageSearchResult[], Error>({
+    queryKey: QUERY_KEYS.messageSearch(trimmed),
+    queryFn: () => messageApi.searchMessages(trimmed),
+    enabled: hasAuth && trimmed.length > 0,
   });
 }
