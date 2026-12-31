@@ -250,8 +250,14 @@ test('times out a stalled refresh without wiping the stored refresh token', asyn
     authFailedCount++;
   });
 
+  let refreshStarted;
+  const waitingForRefresh = new Promise((resolve) => {
+    refreshStarted = resolve;
+  });
+
   t.mock.method(globalThis, 'fetch', (url, { signal }) => {
     if (url === 'https://chat.test/auth/refresh') {
+      refreshStarted();
       return new Promise((_resolve, reject) => {
         signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
       });
@@ -265,8 +271,7 @@ test('times out a stalled refresh without wiping the stored refresh token', asyn
   });
 
   const rejected = assert.rejects(apiFetch('/conversation', { timeoutMs: 50 }), (err) => err.status === 401);
-  await Promise.resolve();
-  await Promise.resolve();
+  await waitingForRefresh;
   t.mock.timers.tick(50);
   await rejected;
 
