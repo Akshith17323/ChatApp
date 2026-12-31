@@ -9,7 +9,7 @@ export function navigateToChatRoom(conversationId: string, conversationTitle?: s
         screen: 'ChatRoom',
         params: {
           conversationId,
-          conversationTitle: conversationTitle || 'Chat',
+          title: conversationTitle || 'Chat',
         },
       });
     } catch (err) {

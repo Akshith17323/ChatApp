@@ -60,11 +60,14 @@ export interface RequestOptions extends RequestInit {
   skipAuth?: boolean;
 }
 
-async function refreshAccessToken(): Promise<string | null> {
+async function refreshAccessToken(timeoutMs = 10000): Promise<string | null> {
   const refreshToken = await secureStorage.getRefreshToken();
   if (!refreshToken) {
     return null;
   }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(`${currentConfig.baseUrl}/auth/refresh`, {
@@ -74,12 +77,15 @@ async function refreshAccessToken(): Promise<string | null> {
         Accept: 'application/json',
       },
       body: JSON.stringify({ refreshToken }),
+      signal: controller.signal,
     });
 
     if (!response.ok) {
-      await secureStorage.clearRefreshToken();
-      setAccessToken(null);
-      if (onAuthFailureCallback) onAuthFailureCallback();
+      if (response.status === 401 || response.status === 403) {
+        await secureStorage.clearRefreshToken();
+        setAccessToken(null);
+        if (onAuthFailureCallback) onAuthFailureCallback();
+      }
       return null;
     }
 
@@ -91,10 +97,10 @@ async function refreshAccessToken(): Promise<string | null> {
     }
     return data.accessToken;
   } catch {
-    await secureStorage.clearRefreshToken();
-    setAccessToken(null);
-    if (onAuthFailureCallback) onAuthFailureCallback();
+    // Keep the stored refresh token on transient network/timeout failures.
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -126,8 +132,8 @@ export async function apiFetch<T>(
   }
 
   const timeoutMs = options.timeoutMs ?? 10000;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  let controller = new AbortController();
+  let timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     let response = await fetch(url, {
@@ -139,14 +145,17 @@ export async function apiFetch<T>(
     // Handle 401 Unauthorized for authenticated requests: perform seamless token refresh
     if (response.status === 401 && !options.skipAuth && currentAccessToken) {
       if (!refreshPromise) {
-        refreshPromise = refreshAccessToken().finally(() => {
+        refreshPromise = refreshAccessToken(timeoutMs).finally(() => {
           refreshPromise = null;
         });
       }
 
       const newToken = await refreshPromise;
       if (newToken) {
-        // Retry original request with the fresh access token
+        // Reset timeout so the retried request gets its own full window
+        clearTimeout(timeoutId);
+        controller = new AbortController();
+        timeoutId = setTimeout(() => controller.abort(), timeoutMs);
         headers['Authorization'] = `Bearer ${newToken}`;
         response = await fetch(url, {
           ...options,
